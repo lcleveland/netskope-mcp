@@ -147,11 +147,11 @@ find the function to enable; under the legacy flow it is the grant list directly
 
 | Endpoint | Tool | **View** / Read | **Manage** / Read + Write adds |
 |---|---|---|---|
-| `/api/v2/infrastructure/publishers` | `netskope_publishers` (also the `netskope_tenant_info` probe) | `list`, `get` | `create`, `update`, `delete`† |
+| `/api/v2/infrastructure/publishers` | `netskope_publishers` (also the `netskope_tenant_info` probe) | `list`, `get`, `releases` (`/releases`), `alerts_config` (`/alertsconfiguration`) | `create`, `update`, `delete`† |
 | `/api/v2/infrastructure/publisherupgradeprofiles` | `netskope_publisher_upgrade_profiles` | `list`, `get` | `create`, `update`, `delete`† |
 | `/api/v2/infrastructure/lbrokers` | `netskope_local_brokers` | `list`, `get` | `create`, `update`, `delete`† |
-| `/api/v2/steering/apps/private` | `netskope_private_apps` | `list`, `get` | `create`, `update`‡, `delete`† |
-| `/api/v2/steering/apps/private/tags` | `netskope_private_app_tags` | `list` | `create`, `update`, `delete`† |
+| `/api/v2/steering/apps/private` | `netskope_private_apps` | `list`, `get`, `policy_in_use` (POST `/getpolicyinuse`) | `create`, `update`‡, `delete`† |
+| `/api/v2/steering/apps/private/tags` | `netskope_private_app_tags` | `list`, `policy_in_use` (POST `/getpolicyinuse`) | `create`, `update`, `delete`† |
 | `/api/v2/policy/npa/rules` | `netskope_npa_policy_rules` | `list`, `get` | `create`, `update`‡, `delete`† |
 | `/api/v2/policy/internetaccess/rules` | `netskope_realtime_policy_rules` | `list`, `get`§ | — read-only in code, opt-in§ |
 | `/api/v2/policy/internetaccess/groups` | `netskope_realtime_policy_groups` | `list`, `get`§ | — read-only in code, opt-in§ |
@@ -181,6 +181,8 @@ find the function to enable; under the legacy flow it is the grant list directly
 | any other `/api/v2/` route | `netskope_api` | GET, POST to `get*` lookups | — read-only in code |
 | `/api/v2/scim/Users` | `netskope_scim_users` | `list`, `get` | `create`, `update`‡, `delete`† |
 | `/api/v2/scim/Groups` | `netskope_scim_groups` | `list`, `get` | `create`, `update`‡, `delete`† |
+| `/api/v2/rbac/roles` | `netskope_rbac_roles` | `list`, `get` | — read-only in code |
+| `/api/v2/platform/administration/scim/Users` | `netskope_admins` | `list`, `get` | — read-only in code |
 | `/api/v2/reporting/aa/reports` | `netskope_reports` | `list`, `get` | — read-only in code |
 | `/api/v2/events/datasearch/*`, `/api/v2/events/data/audit` | `netskope_event_search`, `netskope_alert_search` | search | — read-only in code |
 
@@ -258,7 +260,7 @@ Two things to check in the role editor rather than assume, because neither the f
 boundaries nor the grant granularity are uniform:
 
 - whether `/api/v2/events/datasearch/` arrives as one endpoint or one per index
-  (`application`, `page`, `network`, `alert`, `incident`, `clientstatus`) — the path is
+  (`application`, `page`, `network`, `alert`, `incident`, `clientstatus`, `epdlp`) — the path is
   built per-type on each call, so if they are separate you need every index you intend to
   query. `type=audit` needs `/api/v2/events/data/audit` (the role's `audit_log` group);
 - whether `/api/v2/steering/apps/private/tags` is covered separately from its parent path.
@@ -295,7 +297,7 @@ a read-only token, not a flag here.
 
 ## Tools
 
-29 tools by default (44 with every opt-in group), shaped one-per-resource with an `action` enum rather than one per
+31 tools by default (46 with every opt-in group), shaped one-per-resource with an `action` enum rather than one per
 endpoint. That is a deliberate trade: the community Netskope MCP exposes 84 tools, and a
 model picks well from ~20 well-described tools and poorly from ~90.
 
@@ -305,8 +307,8 @@ model picks well from ~20 well-described tools and poorly from ~90.
 | `npa` | `netskope_publishers`, `netskope_publisher_upgrade_profiles`, `netskope_local_brokers`, `netskope_private_apps`, `netskope_private_app_tags`, `netskope_npa_policy_rules`, `netskope_npa_policy_groups` |
 | `policy` | `netskope_url_lists`, `netskope_custom_categories`, `netskope_destination_profiles`, `netskope_network_profiles`, `netskope_service_profiles`, `netskope_dns_profiles`, `netskope_remote_proxies`, `netskope_domain_frontings` |
 | `internetaccess` | `netskope_realtime_policy_rules`, `netskope_realtime_policy_groups` — **not registered by default**§ |
-| `events` | `netskope_event_search` (`application`, `page`, `network`, `alert`, `incident`, `clientstatus`, `audit`), `netskope_alert_search` |
-| `scim` | `netskope_scim_users`, `netskope_scim_groups` |
+| `events` | `netskope_event_search` (`application`, `page`, `network`, `alert`, `incident`, `clientstatus`, `epdlp`, `audit`), `netskope_alert_search` |
+| `scim` | `netskope_scim_users`, `netskope_scim_groups`, `netskope_rbac_roles`, `netskope_admins` (admin roles and accounts, read-only) |
 | `reporting` | `netskope_reports` |
 | `steering` | `netskope_ipsec_tunnels`, `netskope_gre_tunnels` |
 | `dlp` | `netskope_dlp_profiles`, `netskope_dlp_rules`, `netskope_dlp_file_profiles`, `netskope_dlp_data_identifiers` — **opt-in**: the API is still in development at Netskope |

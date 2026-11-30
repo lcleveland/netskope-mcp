@@ -29,6 +29,9 @@ func TestRoute(t *testing.T) {
 		{single, Input{Action: ActionGet}, "GET", "/api/v2/ips/allowlist"},
 		{Resource{Collection: "/c", CreateArray: true}, Input{Action: ActionCreate, Body: body}, "POST", "/c"},
 		{single, Input{Action: ActionUpdate, Body: body}, "PATCH", "/api/v2/ips/allowlist"},
+		{coll, Input{Action: ActionPolicyInUse, Body: body}, "POST", "/api/v2/profiles/destinations/getpolicyinuse"},
+		{coll, Input{Action: ActionReleases}, "GET", "/api/v2/profiles/destinations/releases"},
+		{coll, Input{Action: ActionAlertsConfig}, "GET", "/api/v2/profiles/destinations/alertsconfiguration"},
 	} {
 		m, p, _, err := c.r.route(c.in)
 		if err != nil || m != c.method || p != c.path {
@@ -40,6 +43,7 @@ func TestRoute(t *testing.T) {
 		{Action: ActionRevert},          // no id
 		{Action: ActionUpdate, ID: "7"}, // no body
 		{Action: ActionGet},             // collection get needs an id
+		{Action: ActionPolicyInUse},     // needs body.ids
 	} {
 		if _, _, _, err := coll.route(in); err == nil {
 			t.Errorf("%+v accepted, want refused", in)
@@ -50,6 +54,9 @@ func TestRoute(t *testing.T) {
 	}
 	if !ActionDeploy.Write() || !ActionRevert.Write() || ActionDeploy.Destructive() {
 		t.Error("deploy/revert must count as writes and not as destructive")
+	}
+	if ActionPolicyInUse.Write() || ActionReleases.Write() || ActionAlertsConfig.Write() {
+		t.Error("policy_in_use/releases/alerts_config are reads")
 	}
 }
 

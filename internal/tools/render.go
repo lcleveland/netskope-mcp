@@ -47,7 +47,7 @@ const truncNote = "the result was truncated; narrow it with query.filter, query.
 // "data"; the SCIM surface uses "Resources", and missing that meant neither cap
 // applied to /api/v2/scim/Users -- the tenant's entire user list reached the
 // model, over the client's own response limit.
-var listKeys = []string{"data", "Resources"}
+var listKeys = []string{"data", "Resources", "roles"}
 
 // capResult trims a list response to the item and byte budget.
 //

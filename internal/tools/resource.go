@@ -34,6 +34,13 @@ const (
 	// ActionPatchValues appends or removes entries (PATCH {item}/values): the
 	// only route that edits a destination profile's values in place.
 	ActionPatchValues Action = "patch_values"
+	// ActionPolicyInUse asks which policies reference the objects named in
+	// body.ids (POST {collection}/getpolicyinuse): a read, for checking before delete.
+	ActionPolicyInUse Action = "policy_in_use"
+	// ActionReleases and ActionAlertsConfig read publisher-wide settings that
+	// live beside the collection (GET {collection}/releases, /alertsconfiguration).
+	ActionReleases     Action = "releases"
+	ActionAlertsConfig Action = "alerts_config"
 )
 
 // Destructive reports whether an action can irreversibly remove tenant
@@ -43,7 +50,7 @@ func (a Action) Destructive() bool { return a == ActionDelete }
 // Write reports whether an action changes tenant state at all. It drives the
 // ReadOnlyHint annotation and the audit log line.
 func (a Action) Write() bool {
-	return a != ActionList && a != ActionGet
+	return !slices.Contains([]Action{ActionList, ActionGet, ActionPolicyInUse, ActionReleases, ActionAlertsConfig}, a)
 }
 
 // Input is the argument shape shared by every resource tool. The JSON schema the
@@ -52,7 +59,7 @@ func (a Action) Write() bool {
 type Input struct {
 	Action Action            `json:"action" jsonschema:"the operation to perform; see the tool description for which are available"`
 	ID     string            `json:"id,omitempty" jsonschema:"the object id; required for get, update, delete and revert"`
-	Body   map[string]any    `json:"body,omitempty" jsonschema:"a JSON object holding the fields to set; required for create and update, optional for deploy"`
+	Body   map[string]any    `json:"body,omitempty" jsonschema:"a JSON object holding the fields to set; required for create, update and policy_in_use, optional for deploy"`
 	Query  map[string]string `json:"query,omitempty" jsonschema:"extra query parameters such as fields, filter, limit or offset"`
 }
 
@@ -157,6 +164,15 @@ func (r Resource) route(in Input) (method, path string, body any, err error) {
 			return "", "", nil, fmt.Errorf("action %q requires `id` and `body`", in.Action)
 		}
 		return http.MethodPatch, r.itemPath(in.ID) + "/values", in.Body, nil
+	case ActionPolicyInUse:
+		if len(in.Body) == 0 {
+			return "", "", nil, fmt.Errorf("action %q requires `body` such as {\"ids\": [123]}", in.Action)
+		}
+		return http.MethodPost, strings.TrimRight(r.Collection, "/") + "/getpolicyinuse", in.Body, nil
+	case ActionReleases:
+		return http.MethodGet, strings.TrimRight(r.Collection, "/") + "/releases", nil, nil
+	case ActionAlertsConfig:
+		return http.MethodGet, strings.TrimRight(r.Collection, "/") + "/alertsconfiguration", nil, nil
 	case ActionDelete:
 		if in.ID == "" {
 			return "", "", nil, fmt.Errorf("action %q requires `id`", in.Action)

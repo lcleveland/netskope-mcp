@@ -47,4 +47,30 @@ var scimResources = []Resource{
 			"`{\"op\": \"replace\", \"path\": \"displayName\", \"value\": \"New name\"}`. Prefer add/remove: " +
 			"`replace` on `members` swaps the whole list and silently drops everyone not named in it.",
 	},
+	{
+		Name:       "netskope_rbac_roles",
+		Group:      "scim",
+		Title:      "Admin RBAC roles",
+		Collection: "/api/v2/rbac/roles",
+		Actions:    []Action{ActionList, ActionGet},
+		Description: "Admin console roles: what each tenant administrator role may see and change. " +
+			"Endpoint: /api/v2/rbac/roles. Read-only here, for access reviews.\n\n" +
+			"List filters: `query.type` (`custom` or `predefined`), `query.scope` (`limited` or " +
+			"`no_limit`), `query.search`. Roles come back under `roles`. Find which admins hold a " +
+			"role with netskope_admins.",
+	},
+	{
+		Name:       "netskope_admins",
+		Group:      "scim",
+		Title:      "Tenant administrators",
+		Collection: "/api/v2/platform/administration/scim/Users",
+		Actions:    []Action{ActionList, ActionGet},
+		LimitParam: "count",
+		Description: "Tenant administrators and service accounts: who can sign in to the admin " +
+			"console or call the API, and with which role. Endpoint: " +
+			"/api/v2/platform/administration/scim/Users. Read-only here, for access reviews.\n\n" +
+			"These are admins, not the end users in netskope_scim_users. It is a SCIM surface: " +
+			"page with `startIndex` and `count`, filter with `query.filter`, e.g. " +
+			"`urn:ietf:params:scim:schemas:netskope:2.0:user[recordType eq \"SERVICE_ACCOUNT\"]`.",
+	},
 }

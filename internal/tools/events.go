@@ -22,7 +22,7 @@ import (
 // /api/v2/events/data/audit instead: a stateless GET taking the same
 // starttime/endtime/query/fields/limit/offset, unlike the dataexport iterator.
 // `infrastructure` stays absent.
-var eventTypes = []string{"application", "page", "network", "alert", "incident", "clientstatus", "audit"}
+var eventTypes = []string{"application", "page", "network", "alert", "incident", "clientstatus", "epdlp", "audit"}
 
 // EventSearchInput drives a datasearch query.
 //
@@ -33,7 +33,7 @@ var eventTypes = []string{"application", "page", "network", "alert", "incident",
 // that looks like nothing at all from here. datasearch is a stateless GET and
 // is the right primitive for ad-hoc investigation.
 type EventSearchInput struct {
-	Type      string `json:"type,omitempty" jsonschema:"the event index to search: application, page, network, alert, incident, clientstatus or audit"`
+	Type      string `json:"type,omitempty" jsonschema:"the event index to search: application, page, network, alert, incident, clientstatus, epdlp or audit"`
 	Query     string `json:"query,omitempty" jsonschema:"a Skope IT Query Language expression, e.g. user eq 'a@b.com' and app eq 'Dropbox'"`
 	StartTime string `json:"starttime,omitempty" jsonschema:"start of the window as an RFC3339 timestamp or a Unix epoch in seconds; defaults to 24 hours ago"`
 	EndTime   string `json:"endtime,omitempty" jsonschema:"end of the window as an RFC3339 timestamp or a Unix epoch in seconds; defaults to now"`
@@ -50,7 +50,8 @@ func registerEvents(s *mcp.Server, c *netskope.Client) int {
 		Description: "Search Netskope event data with the Skope IT Query Language. " +
 			"Endpoint: /api/v2/events/datasearch/{type}.\n\n" +
 			"Indices: `application` (cloud app activity), `page` (web requests), `network` " +
-			"(NPA and firewall flows), `alert`, `incident`, and `clientstatus` (one record per device: " +
+			"(NPA and firewall flows), `alert`, `incident`, `epdlp` (endpoint DLP events from the " +
+			"Netskope client), and `clientstatus` (one record per device: " +
 			"hostname, Netskope client version, tunnel/NPA status, device classification, user). " +
 			"A device appears only if its status changed inside the window, so widen it (e.g. 30 " +
 			"days) before concluding a device is missing; query e.g. `hostname eq 'LS-04031'`.\n\n" +
@@ -58,7 +59,8 @@ func registerEvents(s *mcp.Server, c *netskope.Client) int {
 			"REST API calls (fields `user`, `audit_log_event`, `supporting_data`, `severity_level`). " +
 			"It is read from /api/v2/events/data/audit, which Netskope has deprecated in favour " +
 			"of the dataexport iterator; if it starts failing, read it in the UI under Settings > " +
-			"Administration > Audit Log.\n\n" +
+			"Administration > Audit Log. A 403 reading \"Legacy Rest API v2 is deprecated\" " +
+			"means Netskope has retired that route.\n\n" +
 			"Appliance health (`infrastructure`) is NOT searchable here: it exists only on the " +
 			"dataexport iterator, which this server does not expose because reading it consumes a " +
 			"cursor shared with the tenant's SIEM.\n\n" +

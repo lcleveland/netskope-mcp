@@ -31,6 +31,9 @@ var incidentResources = []Resource{
 			"`incident_id` must be a JSON number; a quoted id is rejected. An unknown id comes back " +
 			"as a 500 rather than a 404, and an unrecognised status value is stored as-is, so " +
 			"copy values from an existing incident.\n\n" +
-			"Find incidents first with netskope_event_search type=incident.",
+			"Find incidents first with netskope_event_search type=incident. A DLP incident's " +
+			"forensics and notes are reads through netskope_api: GET " +
+			"/api/v2/incidents/dlpincidents/{dlp_incident_id}/forensics and /notes, keyed by " +
+			"`dlp_incident_id`, not `incident_id`.",
 	},
 }

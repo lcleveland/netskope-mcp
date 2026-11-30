@@ -1,5 +1,7 @@
 package tools
 
+import "slices"
+
 // Netskope Private Access: the publishers that terminate tunnels, the private
 // apps they front, and the policy that decides who reaches what.
 //
@@ -17,14 +19,18 @@ var npaResources = []Resource{
 		Group:      "npa",
 		Title:      "NPA publishers",
 		Collection: "/api/v2/infrastructure/publishers",
-		Actions:    crud,
+		Actions:    append(slices.Clone(crud), ActionReleases, ActionAlertsConfig),
 		Description: "Netskope Private Access publishers: the software appliances deployed inside a " +
 			"network that terminate NPA tunnels and reach private applications on behalf of users. " +
 			"Endpoint: /api/v2/infrastructure/publishers.\n\n" +
 			"A publisher's `status` and `stitcher_id` tell you whether it is actually connected to " +
 			"the tenant; a publisher that exists but is not registered steers no traffic. " +
 			"Create/update bodies take `name`, `lbrokerconnect`, `publisher_upgrade_profiles_id` and " +
-			"`tags`. Deleting a publisher breaks every private app that lists it.",
+			"`tags`. Deleting a publisher breaks every private app that lists it.\n\n" +
+			"`releases` lists the publisher software versions available (GET " +
+			"/api/v2/infrastructure/publishers/releases); `alerts_config` reads the tenant-wide " +
+			"publisher alert settings (GET /api/v2/infrastructure/publishers/alertsconfiguration). " +
+			"Neither takes `id`.",
 	},
 	{
 		Name:       "netskope_publisher_upgrade_profiles",
@@ -55,7 +61,7 @@ var npaResources = []Resource{
 		Group:      "npa",
 		Title:      "NPA private applications",
 		Collection: "/api/v2/steering/apps/private",
-		Actions:    crud,
+		Actions:    append(slices.Clone(crud), ActionPolicyInUse),
 		MaxItems:   100,
 		// Netskope's own SDK and CLI update with PATCH; PUT is a full replace.
 		UpdateMethod: "PATCH",
@@ -67,14 +73,17 @@ var npaResources = []Resource{
 			"PATCH: send only the fields to change. If the tenant rejects a partial body, resend " +
 			"`app_name`, `host` and `protocols` with it.\n\n" +
 			"This is the largest collection in most tenants; filter rather than listing everything. " +
-			"`query.query` takes an expression such as `app_name has sql`; bare text is a 400.",
+			"`query.query` takes an expression such as `app_name has sql`; bare text is a 400.\n\n" +
+			"`policy_in_use` (POST /api/v2/steering/apps/private/getpolicyinuse, body " +
+			"`{\"ids\": [<private app id>]}`) reports which NPA policies reference those apps: " +
+			"run it before deleting one.",
 	},
 	{
 		Name:       "netskope_private_app_tags",
 		Group:      "npa",
 		Title:      "NPA private app tags",
 		Collection: "/api/v2/steering/apps/private/tags",
-		Actions:    []Action{ActionList, ActionCreate, ActionUpdate, ActionDelete},
+		Actions:    []Action{ActionList, ActionCreate, ActionUpdate, ActionDelete, ActionPolicyInUse},
 		Description: "Tags used to group private applications, which policy rules can then target " +
 			"collectively. Endpoint: /api/v2/steering/apps/private/tags.\n\n" +
 			"Tagging is how a rule stays correct as apps are added: a rule written against a tag " +
@@ -82,7 +91,10 @@ var npaResources = []Resource{
 			"`create` assigns tags to existing private apps rather than making a free-standing " +
 			"tag, so the body needs both: `{\"ids\": [\"<private_app_id>\"], \"tags\": " +
 			"[{\"tag_name\": \"<name>\"}]}`. A body carrying only a name is rejected with " +
-			"422 `unfound parameters ids or tags`.",
+			"422 `unfound parameters ids or tags`.\n\n" +
+			"`policy_in_use` (POST /api/v2/steering/apps/private/tags/getpolicyinuse, body " +
+			"`{\"ids\": [<tag id>]}`) reports which NPA policies reference those tags: run it " +
+			"before deleting one.",
 	},
 	{
 		Name:       "netskope_npa_policy_rules",
