@@ -310,9 +310,12 @@ once — and every `delete` and `deploy` — first asks the user to approve it i
 naming the tool, action and id. A decline (or a failed prompt) means nothing is sent. Writes
 that are only staged (URL list edits before `deploy`) or only file a request for Netskope's
 review (`netskope_url_recategorizations`) are not asked about. A client without elicitation
-gets the old behaviour: the write goes ahead and the token's role is the gate. This uses
-server-initiated elicitation, which needs the stateful HTTP session the server runs with; on a
-stateless 2026-07-28 session it would have to move to an MRTR `InputRequiredResult`.
+gets the old behaviour: the write goes ahead and the token's role is the gate. The question
+travels as an input-required result (the SDK turns it into a server-sent elicitation on
+pre-2026-07-28 sessions), and the SDK keeps nothing between rounds, so the answer is bound to
+the call: the request state is `nonce.unixtime.HMAC-SHA256` (per-process random key) over the
+tool name and the canonical arguments. A retry with different arguments, a replayed or
+expired (10 min) state, or an answer without one is refused and nothing reaches Netskope.
 
 ## Tools
 

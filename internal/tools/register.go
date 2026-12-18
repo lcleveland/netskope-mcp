@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -132,7 +133,7 @@ func registerResource(s *mcp.Server, c *netskope.Client, r Resource, o Options) 
 		},
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in Input) (*mcp.CallToolResult, any, error) {
 		if slices.Contains(actions, in.Action) && r.needsConfirm(in.Action) {
-			ask, err := confirm(ctx, req, confirmMessage(r, in))
+			ask, err := confirm(req, confirmMessage(r, in))
 			if err != nil {
 				return &mcp.CallToolResult{
 					IsError: true,
@@ -165,49 +166,49 @@ func registerResource(s *mcp.Server, c *netskope.Client, r Resource, o Options) 
 }
 
 // confirm asks the user, through MCP elicitation, to approve a write before it
-// is sent. It returns a non-nil result when the call must go back to the client
-// to ask (the 2026-07-28 multi round-trip form), an error when the user did not
-// approve, and nil, nil when the write may go ahead.
+// is sent. It returns the input-required result to send back, nil to go on, or
+// an error when the user said no or the answer does not belong to this call.
+// The SDK carries the round trip on both protocol versions (MRTR on 2026-07-28,
+// a server-sent elicitation before it), re-calling the handler with the answer.
 //
 // A client that does not support elicitation gets the old behaviour: the write
-// goes ahead, and the token's role stays the real gate. A client that does
-// support it but cannot be asked refuses, since every write this guards is
-// immediate and most cannot be undone.
-func confirm(ctx context.Context, req *mcp.CallToolRequest, msg string) (*mcp.CallToolResult, error) {
-	if req == nil || req.Session == nil || req.Params == nil {
+// goes ahead, and the token's role stays the real gate.
+//
+// The SDK keeps nothing between rounds, so the answer is bound to the call: the
+// request state signs the tool name and the canonical arguments with a nonce and
+// a time (see confirmState), and a retry with other arguments, a replay, an
+// expired or a missing state is refused before anything reaches Netskope.
+func confirm(req *mcp.CallToolRequest, msg string) (*mcp.CallToolResult, error) {
+	if req == nil || req.Params == nil {
 		return nil, nil
 	}
-	ip := req.Session.InitializeParams()
-	if ip == nil || ip.Capabilities == nil || ip.Capabilities.Elicitation == nil {
+	if r, ok := req.Params.InputResponses[confirmID].(*mcp.ElicitResult); ok {
+		if err := verifyState(req, time.Now()); err != nil {
+			return nil, err
+		}
+		if r.Action != "accept" {
+			return nil, fmt.Errorf("not sent: the user did not approve it (%s)", r.Action)
+		}
 		return nil, nil
 	}
-	params := &mcp.ElicitParams{
-		Mode:            "form",
-		Message:         msg,
-		RequestedSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+	if req.Session == nil {
+		return nil, nil
 	}
-	var res *mcp.ElicitResult
-	switch {
-	case req.Params.InputResponses != nil:
-		// The retry of a call that asked: the client relays the user's answer.
-		res, _ = req.Params.InputResponses[confirmID].(*mcp.ElicitResult)
-		if res == nil {
-			return nil, fmt.Errorf("not sent: the retry carried no answer to %q", confirmID)
-		}
-	case ip.ProtocolVersion >= "2026-07-28":
-		// Server-initiated requests are forbidden on this revision (SEP-2322):
-		// hand the question back and let the client retry with the answer.
-		return &mcp.CallToolResult{InputRequests: mcp.InputRequestMap{confirmID: params}}, nil
-	default:
-		var err error
-		if res, err = req.Session.Elicit(ctx, params); err != nil {
-			return nil, fmt.Errorf("not sent: could not ask the user to confirm (%v)", err)
-		}
+	if ip := req.Session.InitializeParams(); ip == nil || ip.Capabilities == nil || ip.Capabilities.Elicitation == nil {
+		return nil, nil
 	}
-	if res.Action != "accept" {
-		return nil, fmt.Errorf("not sent: the user did not approve it (%s)", res.Action)
+	state, err := newState(req, time.Now())
+	if err != nil {
+		return nil, err
 	}
-	return nil, nil
+	return &mcp.CallToolResult{
+		InputRequests: mcp.InputRequestMap{confirmID: &mcp.ElicitParams{
+			Mode:            "form",
+			Message:         msg,
+			RequestedSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		}},
+		RequestState: state,
+	}, nil
 }
 
 const confirmID = "confirm_write"

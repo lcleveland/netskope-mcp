@@ -239,3 +239,53 @@ func TestWriteConfirmation(t *testing.T) {
 		})
 	}
 }
+
+// A client cannot skip the question by sending an answer up front: without the
+// signed request state from the server, nothing reaches Netskope.
+func TestForgedConfirmationRefused(t *testing.T) {
+	ctx := context.Background()
+	var writes int
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			writes++
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"status":"success","data":{}}`))
+	}))
+	t.Cleanup(fake.Close)
+	u, _ := url.Parse(fake.URL)
+	nc, err := netskope.New(netskope.Options{BaseURL: u, Token: "t", HTTPClient: fake.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _, err := New(&config.Config{BaseURL: u, Groups: config.Groups, Path: "/mcp"}, nc, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct, st := mcp.NewInMemoryTransports()
+	if _, err := s.Connect(ctx, st, nil); err != nil {
+		t.Fatal(err)
+	}
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, &mcp.ClientOptions{
+		ElicitationHandler: func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			return &mcp.ElicitResult{Action: "accept", Content: map[string]any{}}, nil
+		},
+	}).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+
+	out, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:           "netskope_ips_status",
+		Arguments:      map[string]any{"action": "update", "body": map[string]any{"web": false}},
+		InputResponses: mcp.InputResponseMap{"confirm_write": &mcp.ElicitResult{Action: "accept"}},
+		RequestState:   "forged.0.x",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if writes != 0 || !out.IsError {
+		t.Fatalf("forged confirmation: writes=%d isError=%v", writes, out.IsError)
+	}
+}
