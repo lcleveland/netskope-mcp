@@ -19,9 +19,9 @@ import (
 // 404 that reads like the endpoint is missing.
 //
 // `audit` has no datasearch route (it 404s), so it is read from
-// /api/v2/events/data/audit instead: a stateless GET taking the same
-// starttime/endtime/query/fields/limit/offset, unlike the dataexport iterator.
-// `infrastructure` stays absent.
+// /api/v2/events/data/audit instead: a stateless GET taking
+// starttime/endtime/fields/limit/offset and a `type` filter, but no JQL query.
+// `infrastructure` (/api/v2/events/data/infrastructure) is not wired up yet.
 var eventTypes = []string{"application", "page", "network", "alert", "incident", "clientstatus", "epdlp", "audit"}
 
 // EventSearchInput drives a datasearch query.
@@ -34,7 +34,8 @@ var eventTypes = []string{"application", "page", "network", "alert", "incident",
 // is the right primitive for ad-hoc investigation.
 type EventSearchInput struct {
 	Type      string `json:"type,omitempty" jsonschema:"the event index to search: application, page, network, alert, incident, clientstatus, epdlp or audit"`
-	Query     string `json:"query,omitempty" jsonschema:"a Skope IT Query Language expression, e.g. user eq 'a@b.com' and app eq 'Dropbox'"`
+	Query     string `json:"query,omitempty" jsonschema:"a Skope IT Query Language expression, e.g. user eq 'a@b.com' and app eq 'Dropbox'; not accepted for audit"`
+	AuditType string `json:"audit_type,omitempty" jsonschema:"audit only: the audit event type filter, e.g. admin or user"`
 	StartTime string `json:"starttime,omitempty" jsonschema:"start of the window as an RFC3339 timestamp or a Unix epoch in seconds; defaults to 24 hours ago"`
 	EndTime   string `json:"endtime,omitempty" jsonschema:"end of the window as an RFC3339 timestamp or a Unix epoch in seconds; defaults to now"`
 	Fields    string `json:"fields,omitempty" jsonschema:"comma-separated field names to return; returning fewer fields is markedly faster"`
@@ -57,13 +58,13 @@ func registerEvents(s *mcp.Server, c *netskope.Client) int {
 			"days) before concluding a device is missing; query e.g. `hostname eq 'LS-04031'`.\n\n" +
 			"`audit` is the admin audit log: who changed what in the tenant, including logins and " +
 			"REST API calls (fields `user`, `audit_log_event`, `supporting_data`, `severity_level`). " +
+			"It takes no Skope IT query: filter it with `audit_type` (e.g. `admin`) and the window. " +
 			"It is read from /api/v2/events/data/audit, which Netskope has deprecated in favour " +
 			"of the dataexport iterator; if it starts failing, read it in the UI under Settings > " +
 			"Administration > Audit Log. A 403 reading \"Legacy Rest API v2 is deprecated\" " +
 			"means Netskope has retired that route.\n\n" +
-			"Appliance health (`infrastructure`) is NOT searchable here: it exists only on the " +
-			"dataexport iterator, which this server does not expose because reading it consumes a " +
-			"cursor shared with the tenant's SIEM.\n\n" +
+			"Appliance health (`infrastructure`) is NOT searchable with this tool; read it through " +
+			"netskope_api at GET /api/v2/events/data/infrastructure.\n\n" +
 			"Query syntax is field/operator/value joined with `and`/`or`, e.g. " +
 			"`user eq 'a@b.com' and activity eq 'Upload'`. Always bound the window: an " +
 			"unqualified search over a busy tenant is slow and returns little of use. " +
@@ -106,6 +107,12 @@ func searchEvents(ctx context.Context, c *netskope.Client, in EventSearchInput) 
 	if !slices.Contains(eventTypes, in.Type) {
 		return nil, fmt.Errorf("unknown event type %q; one of %v", in.Type, eventTypes)
 	}
+	if in.Type == "audit" && in.Query != "" {
+		return nil, fmt.Errorf("audit takes no Skope IT query; filter it with audit_type and the time window")
+	}
+	if in.Type != "audit" && in.AuditType != "" {
+		return nil, fmt.Errorf("audit_type applies only to type audit")
+	}
 
 	// Default to the last 24 hours rather than letting the tenant pick: an
 	// unbounded datasearch can run to its 180s server-side timeout and return
@@ -143,6 +150,9 @@ func searchEvents(ctx context.Context, c *netskope.Client, in EventSearchInput) 
 	}
 	if in.Fields != "" {
 		q.Set("fields", in.Fields)
+	}
+	if in.AuditType != "" {
+		q.Set("type", in.AuditType)
 	}
 
 	var out any

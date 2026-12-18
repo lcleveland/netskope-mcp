@@ -28,6 +28,7 @@ type APIInput struct {
 // Netskope sends many lookups as POST (getusers, getanomalies, all of ADEM),
 // and names them get<thing>; that naming is the only POST this tool sends.
 // getclientlogs is the exception: it makes enrolled clients upload their logs.
+// The user confidence index is a read POST without the get* name.
 func apiRequest(method, p string) (string, string, error) {
 	method = strings.ToUpper(cmp.Or(method, http.MethodGet))
 	clean, err := apiPath(p)
@@ -35,6 +36,9 @@ func apiRequest(method, p string) (string, string, error) {
 		return "", "", err
 	}
 	if method == http.MethodGet {
+		return method, clean, nil
+	}
+	if method == http.MethodPost && clean == "/api/v2/ubadatasvc/user/uci" {
 		return method, clean, nil
 	}
 	last := path.Base(clean)
@@ -78,8 +82,9 @@ func registerAPI(s *mcp.Server, c *netskope.Client) {
 			"RBI templates, DEM/ADEM, devices, RBAC roles, CCI app data, incidents, watchlists, " +
 			"Enterprise Browser, AI gateway and so on. Path must start with /api/v2/.\n\n" +
 			"Reads only: GET, or POST to a lookup route whose last segment starts with `get` " +
-			"(e.g. /api/v2/users/getusers, /api/v2/incidents/anomalies/getanomalies, the ADEM " +
-			"routes), with the query in `body`.\n\n" +
+			"(e.g. /api/v2/users/getusers, /api/v2/incidents/users/getanomalies, the ADEM " +
+			"routes, or the user confidence index POST /api/v2/ubadatasvc/user/uci), with the " +
+			"query in `body`.\n\n" +
 			"Prefer a dedicated tool when one exists (publishers, private apps, NPA policy, URL " +
 			"lists, custom categories, SCIM, events): their descriptions carry caveats a raw " +
 			"route does not. Routes vary by tenant and release; a 404 usually means the route is " +

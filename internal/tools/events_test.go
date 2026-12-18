@@ -14,8 +14,9 @@ import (
 // reads like the tenant lacks the feature.
 func TestSearchEventsPaths(t *testing.T) {
 	var got string
+	var gotQ url.Values
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got = r.URL.Path
+		got, gotQ = r.URL.Path, r.URL.Query()
 		w.Write([]byte(`{"result":[]}`))
 	}))
 	t.Cleanup(srv.Close)
@@ -38,5 +39,19 @@ func TestSearchEventsPaths(t *testing.T) {
 	}
 	if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: "infrastructure"}); err == nil {
 		t.Error("infrastructure accepted, want refused")
+	}
+
+	// audit filters by `type`, not JQL.
+	if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: "audit", AuditType: "admin"}); err != nil {
+		t.Fatal(err)
+	}
+	if gotQ.Get("type") != "admin" || gotQ.Has("query") {
+		t.Errorf("audit sent %v, want type=admin and no query", gotQ)
+	}
+	if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: "audit", Query: "user eq 'a'"}); err == nil {
+		t.Error("audit with a query accepted, want refused")
+	}
+	if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: "alert", AuditType: "admin"}); err == nil {
+		t.Error("audit_type on alert accepted, want refused")
 	}
 }

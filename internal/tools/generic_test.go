@@ -33,6 +33,7 @@ func TestAPIRequestMethods(t *testing.T) {
 		{"", "/api/v2/ips/status"},
 		{"post", "/api/v2/users/getusers"},
 		{"POST", "/api/v2/adem/users/device/getdetails"},
+		{"POST", "/api/v2/ubadatasvc/user/uci"}, // the one read POST not named get*
 	} {
 		if _, _, err := apiRequest(c.method, c.path); err != nil {
 			t.Errorf("%s %s refused: %v", c.method, c.path, err)
@@ -44,6 +45,8 @@ func TestAPIRequestMethods(t *testing.T) {
 		{"PATCH", "/api/v2/ips/getsignaturelist"}, // only POST lookups
 		{"DELETE", "/api/v2/incidents/watchlists/1"},
 		{"POST", "/api/v2/events/dataexport/x/getthing"}, // path refusals still apply
+		{"POST", "/api/v2/ubadatasvc/user/uci/x"},        // the allowance is exact
+		{"PUT", "/api/v2/ubadatasvc/user/uci"},
 	} {
 		if _, _, err := apiRequest(c.method, c.path); err == nil {
 			t.Errorf("%s %s accepted, want refused", c.method, c.path)

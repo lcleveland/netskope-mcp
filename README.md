@@ -343,7 +343,8 @@ belonging to whatever SIEM shares the index — silent, permanent log loss that 
 nothing at all from this side. `/api/v2/events/datasearch/{type}` is a stateless `GET` and
 is the right primitive for ad-hoc investigation, so that is what `netskope_event_search`
 uses. The admin audit log has no `datasearch` index, so `type=audit` reads the stateless
-`GET /api/v2/events/data/audit` instead (same time window, query and paging parameters).
+`GET /api/v2/events/data/audit` instead (same time window and paging parameters; it takes
+no Skope IT query, so it is filtered with `audit_type`, sent as `type`).
 Netskope has deprecated that route in favour of `dataexport`; it still answers on our
 tenant, but expect it to go away.
 
