@@ -47,6 +47,7 @@ func TestUnavailable(t *testing.T) {
 		{Name: "flaky", Collection: "/api/v2/flaky", Actions: []Action{ActionList}},
 		{Name: "atp", Collection: "/x", Probe: "/api/v2/atp/reports/0", ProbeMissingOK: true, Actions: []Action{ActionGet}},
 		{Name: "atp2", Collection: "/x", Probe: "/api/v2/atp2/reports/0", ProbeMissingOK: true, Actions: []Action{ActionGet}},
+		{Name: "updateonly", Collection: "/api/v2/gone", Singleton: true, Actions: []Action{ActionUpdate}},
 		{Name: "createonly", Collection: "/api/v2/gone", Actions: []Action{ActionCreate}},
 	}
 	got := slices.Sorted(maps.Keys(unavailable(context.Background(), c, rs, slog.New(slog.DiscardHandler))))

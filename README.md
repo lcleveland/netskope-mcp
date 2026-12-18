@@ -360,7 +360,8 @@ At startup the server also reads each enabled tool's route once (a one-record li
 singleton get) and leaves out any tool the tenant answers with 404 (no such route) or
 401/403 (module unlicensed or outside the role); the log names each one at info level. A
 timeout, 5xx or 429 keeps the tool, and if the baseline publishers read fails nothing is
-hidden. Tools with no safe read (`netskope_false_positives`, create-only) are always kept.
+hidden. Tools with no safe read (create- or update-only, e.g. `netskope_false_positives`,
+`netskope_incident_update`) are always kept.
 A module licensed later reappears on the next restart.
 
 `netskope_tenant_info` is the one to call first when anything fails: it separates a wrong

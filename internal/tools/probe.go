@@ -28,7 +28,7 @@ func (r Resource) probeRoute() (path string, q url.Values, missing404 bool, ok b
 		q = url.Values{}
 		q.Set(r.limitParam(), "1")
 		return r.Collection, q, true, true
-	case r.Singleton:
+	case r.Singleton && slices.Contains(r.Actions, ActionGet):
 		return r.Collection, nil, true, true
 	}
 	return "", nil, false, false
