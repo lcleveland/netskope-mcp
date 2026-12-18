@@ -24,7 +24,7 @@ func httpFixture(t *testing.T, bearer string) *httptest.Server {
 	t.Cleanup(tenant.Close)
 
 	u, _ := url.Parse(tenant.URL)
-	c, err := netskope.New(netskope.Options{BaseURL: u, Token: "t", HTTPClient: tenant.Client()})
+	c, err := netskope.New(netskope.Options{BaseURL: u, Token: "t", HTTPClient: tenant.Client(), RateBurst: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}

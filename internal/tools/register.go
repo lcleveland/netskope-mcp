@@ -20,6 +20,9 @@ type Options struct {
 	AllowDestructive bool
 	// Groups limits registration to these tool groups. Empty means all.
 	Groups []string
+	// Probe reads each tool's route once at startup and leaves out the tools
+	// this tenant cannot serve (see unavailable).
+	Probe  bool
 	Logger *slog.Logger
 }
 
@@ -57,8 +60,18 @@ func Register(s *mcp.Server, c *netskope.Client, o Options) (int, error) {
 		registerAPI(s, c)
 		n += 2
 	}
+	var rs []Resource
 	for _, r := range All() {
-		if !o.enabled(r.Group) {
+		if o.enabled(r.Group) {
+			rs = append(rs, r)
+		}
+	}
+	var hidden map[string]bool
+	if o.Probe {
+		hidden = unavailable(context.Background(), c, rs, o.Logger)
+	}
+	for _, r := range rs {
+		if hidden[r.Name] {
 			continue
 		}
 		added, err := registerResource(s, c, r, o)

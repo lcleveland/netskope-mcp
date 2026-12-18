@@ -62,6 +62,9 @@ var intelResources = []Resource{
 		Collection: "/api/v2/atp/scans/urlscan",
 		ItemPath:   func(id string) string { return "/api/v2/atp/scans/reports/" + url.PathEscape(id) },
 		Actions:    []Action{ActionCreate, ActionGet},
+		// Unlicensed ATP answers 401; a licensed one 404s on the placeholder report.
+		Probe:          "/api/v2/atp/scans/reports/0",
+		ProbeMissingOK: true,
 		Description: "Submit a URL to Netskope's advanced threat protection for analysis, then read " +
 			"the report. Endpoints: POST /api/v2/atp/scans/urlscan, GET " +
 			"/api/v2/atp/scans/reports/{id}.\n\n" +
@@ -76,6 +79,9 @@ var intelResources = []Resource{
 		Collection: "/api/v2/atp/scans/filescan",
 		ItemPath:   func(id string) string { return "/api/v2/atp/scans/reports/" + url.PathEscape(id) },
 		Actions:    []Action{ActionCreate, ActionGet},
+		// Unlicensed ATP answers 401; a licensed one 404s on the placeholder report.
+		Probe:          "/api/v2/atp/scans/reports/0",
+		ProbeMissingOK: true,
 		Description: "Submit a file to Netskope's advanced threat protection (sandbox or real-time " +
 			"engine), then read the report. Endpoints: POST /api/v2/atp/scans/filescan, GET " +
 			"/api/v2/atp/scans/reports/{id}.\n\n" +

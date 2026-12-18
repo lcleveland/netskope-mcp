@@ -51,6 +51,7 @@ var deviceResources = []Resource{
 		Title:      "Client steering configuration",
 		Collection: "/api/v2/steering/globalconfig/clientconfiguration",
 		Actions:    []Action{ActionGet},
+		Probe:      "/api/v2/steering/globalconfig/clientconfiguration/npa",
 		Description: "Tenant-wide steering settings for the Netskope client, by scope. " +
 			"Endpoint: /api/v2/steering/globalconfig/clientconfiguration/{scope}.\n\n" +
 			"`id` is the scope: `npa`, `nsc` or `ztna`. Read-only here.",

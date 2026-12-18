@@ -105,6 +105,13 @@ type Resource struct {
 	// are staged until deploy, or only submit something for Netskope's review.
 	// Delete and deploy still confirm.
 	NoConfirm bool
+	// Probe is the GET the startup probe reads for a tool that has neither
+	// list nor a singleton get. Empty means Collection for those, and no probe
+	// (always registered) otherwise.
+	Probe string
+	// ProbeMissingOK says Probe names a placeholder item, so its 404 means
+	// "no such item", not "no such route"; only 401/403 then hide the tool.
+	ProbeMissingOK bool
 }
 
 // needsConfirm reports whether the user must approve an action first: deletes

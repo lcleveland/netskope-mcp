@@ -42,17 +42,14 @@ func TestSearchEventsPaths(t *testing.T) {
 		t.Error("unknown type accepted, want refused")
 	}
 
-	// audit filters by `type`, not JQL.
-	if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: "audit", AuditType: "admin"}); err != nil {
+	// audit sends no filter: the tenant answers a `type` filter with nothing.
+	if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: "audit"}); err != nil {
 		t.Fatal(err)
 	}
-	if gotQ.Get("type") != "admin" || gotQ.Has("query") {
-		t.Errorf("audit sent %v, want type=admin and no query", gotQ)
+	if gotQ.Has("type") || gotQ.Has("query") {
+		t.Errorf("audit sent %v, want no type and no query", gotQ)
 	}
 	if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: "audit", Query: "user eq 'a'"}); err == nil {
 		t.Error("audit with a query accepted, want refused")
-	}
-	if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: "alert", AuditType: "admin"}); err == nil {
-		t.Error("audit_type on alert accepted, want refused")
 	}
 }

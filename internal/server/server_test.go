@@ -33,7 +33,7 @@ func testServerWithGroups(t *testing.T, groups []string, allowDestructive bool) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := netskope.New(netskope.Options{BaseURL: u, Token: "t", HTTPClient: fake.Client()})
+	c, err := netskope.New(netskope.Options{BaseURL: u, Token: "t", HTTPClient: fake.Client(), RateBurst: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestWriteConfirmation(t *testing.T) {
 			}))
 			t.Cleanup(fake.Close)
 			u, _ := url.Parse(fake.URL)
-			nc, err := netskope.New(netskope.Options{BaseURL: u, Token: "t", HTTPClient: fake.Client()})
+			nc, err := netskope.New(netskope.Options{BaseURL: u, Token: "t", HTTPClient: fake.Client(), RateBurst: 1000})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -254,7 +254,7 @@ func TestForgedConfirmationRefused(t *testing.T) {
 	}))
 	t.Cleanup(fake.Close)
 	u, _ := url.Parse(fake.URL)
-	nc, err := netskope.New(netskope.Options{BaseURL: u, Token: "t", HTTPClient: fake.Client()})
+	nc, err := netskope.New(netskope.Options{BaseURL: u, Token: "t", HTTPClient: fake.Client(), RateBurst: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}

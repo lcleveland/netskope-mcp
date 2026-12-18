@@ -28,6 +28,7 @@ func New(cfg *config.Config, c *netskope.Client, log *slog.Logger) (*mcp.Server,
 	n, err := tools.Register(s, c, tools.Options{
 		AllowDestructive: cfg.AllowDestructive,
 		Groups:           cfg.Groups,
+		Probe:            true,
 		Logger:           log,
 	})
 	if err != nil {

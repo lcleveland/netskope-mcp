@@ -41,7 +41,6 @@ var dataPaths = map[string]string{
 type EventSearchInput struct {
 	Type      string `json:"type,omitempty" jsonschema:"the event index to search: application, page, network, alert, incident, clientstatus, epdlp, audit or infrastructure"`
 	Query     string `json:"query,omitempty" jsonschema:"a Skope IT Query Language expression, e.g. user eq 'a@b.com' and app eq 'Dropbox'; not accepted for audit"`
-	AuditType string `json:"audit_type,omitempty" jsonschema:"audit only: the audit event type filter, e.g. admin or user"`
 	StartTime string `json:"starttime,omitempty" jsonschema:"start of the window as an RFC3339 timestamp or a Unix epoch in seconds; defaults to 24 hours ago"`
 	EndTime   string `json:"endtime,omitempty" jsonschema:"end of the window as an RFC3339 timestamp or a Unix epoch in seconds; defaults to now"`
 	Fields    string `json:"fields,omitempty" jsonschema:"comma-separated field names to return; returning fewer fields is markedly faster"`
@@ -64,7 +63,8 @@ func registerEvents(s *mcp.Server, c *netskope.Client) int {
 			"days) before concluding a device is missing; query e.g. `hostname eq 'LS-04031'`.\n\n" +
 			"`audit` is the admin audit log: who changed what in the tenant, including logins and " +
 			"REST API calls (fields `user`, `audit_log_event`, `supporting_data`, `severity_level`). " +
-			"It takes no Skope IT query: filter it with `audit_type` (e.g. `admin`) and the window. " +
+			"It takes no query or type filter (the tenant ignores both and returns nothing): narrow " +
+			"it with the window and `fields`, then filter the records on `user` or `audit_log_event` yourself. " +
 			"It is read from /api/v2/events/data/audit, which Netskope has deprecated in favour " +
 			"of the dataexport iterator; if it starts failing, read it in the UI under Settings > " +
 			"Administration > Audit Log. A 403 reading \"Legacy Rest API v2 is deprecated\" " +
@@ -114,10 +114,7 @@ func searchEvents(ctx context.Context, c *netskope.Client, in EventSearchInput) 
 		return nil, fmt.Errorf("unknown event type %q; one of %v", in.Type, eventTypes)
 	}
 	if in.Type == "audit" && in.Query != "" {
-		return nil, fmt.Errorf("audit takes no Skope IT query; filter it with audit_type and the time window")
-	}
-	if in.Type != "audit" && in.AuditType != "" {
-		return nil, fmt.Errorf("audit_type applies only to type audit")
+		return nil, fmt.Errorf("audit takes no Skope IT query; narrow it with the time window and filter the records")
 	}
 
 	// Default to the last 24 hours rather than letting the tenant pick: an
@@ -156,9 +153,6 @@ func searchEvents(ctx context.Context, c *netskope.Client, in EventSearchInput) 
 	}
 	if in.Fields != "" {
 		q.Set("fields", in.Fields)
-	}
-	if in.AuditType != "" {
-		q.Set("type", in.AuditType)
 	}
 
 	var out any

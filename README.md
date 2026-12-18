@@ -356,6 +356,13 @@ enables those routes on your tenant every call to them 403s — see the `§` not
 tool that always fails is worse than one the model was never shown. Turn it on with
 `enableInternetAccess = true` (or `--tool-groups ...,internetaccess`) once the routes answer.
 
+At startup the server also reads each enabled tool's route once (a one-record list, or the
+singleton get) and leaves out any tool the tenant answers with 404 (no such route) or
+401/403 (module unlicensed or outside the role); the log names each one at info level. A
+timeout, 5xx or 429 keeps the tool, and if the baseline publishers read fails nothing is
+hidden. Tools with no safe read (`netskope_false_positives`, create-only) are always kept.
+A module licensed later reappears on the next restart.
+
 `netskope_tenant_info` is the one to call first when anything fails: it separates a wrong
 tenant URL from a rejected token from a token whose per-endpoint grants are too narrow,
 which otherwise all look identical.
@@ -369,7 +376,8 @@ nothing at all from this side. `/api/v2/events/datasearch/{type}` is a stateless
 is the right primitive for ad-hoc investigation, so that is what `netskope_event_search`
 uses. The admin audit log has no `datasearch` index, so `type=audit` reads the stateless
 `GET /api/v2/events/data/audit` instead (same time window and paging parameters; it takes
-no Skope IT query, so it is filtered with `audit_type`, sent as `type`).
+no Skope IT query, and a `type` filter returns nothing on our tenant, so the tool sends
+neither: bound the window and filter the records by `user` or `audit_log_event`).
 Netskope has deprecated that route in favour of `dataexport`; it still answers on our
 tenant, but expect it to go away.
 
