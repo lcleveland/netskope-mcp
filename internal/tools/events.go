@@ -21,8 +21,14 @@ import (
 // `audit` has no datasearch route (it 404s), so it is read from
 // /api/v2/events/data/audit instead: a stateless GET taking
 // starttime/endtime/fields/limit/offset and a `type` filter, but no JQL query.
-// `infrastructure` (/api/v2/events/data/infrastructure) is not wired up yet.
-var eventTypes = []string{"application", "page", "network", "alert", "incident", "clientstatus", "epdlp", "audit"}
+// `infrastructure` likewise reads the stateless /api/v2/events/data/infrastructure.
+var eventTypes = []string{"application", "page", "network", "alert", "incident", "clientstatus", "epdlp", "audit", "infrastructure"}
+
+// dataPaths are the event types served outside /events/datasearch.
+var dataPaths = map[string]string{
+	"audit":          "/api/v2/events/data/audit",
+	"infrastructure": "/api/v2/events/data/infrastructure",
+}
 
 // EventSearchInput drives a datasearch query.
 //
@@ -33,7 +39,7 @@ var eventTypes = []string{"application", "page", "network", "alert", "incident",
 // that looks like nothing at all from here. datasearch is a stateless GET and
 // is the right primitive for ad-hoc investigation.
 type EventSearchInput struct {
-	Type      string `json:"type,omitempty" jsonschema:"the event index to search: application, page, network, alert, incident, clientstatus, epdlp or audit"`
+	Type      string `json:"type,omitempty" jsonschema:"the event index to search: application, page, network, alert, incident, clientstatus, epdlp, audit or infrastructure"`
 	Query     string `json:"query,omitempty" jsonschema:"a Skope IT Query Language expression, e.g. user eq 'a@b.com' and app eq 'Dropbox'; not accepted for audit"`
 	AuditType string `json:"audit_type,omitempty" jsonschema:"audit only: the audit event type filter, e.g. admin or user"`
 	StartTime string `json:"starttime,omitempty" jsonschema:"start of the window as an RFC3339 timestamp or a Unix epoch in seconds; defaults to 24 hours ago"`
@@ -63,8 +69,8 @@ func registerEvents(s *mcp.Server, c *netskope.Client) int {
 			"of the dataexport iterator; if it starts failing, read it in the UI under Settings > " +
 			"Administration > Audit Log. A 403 reading \"Legacy Rest API v2 is deprecated\" " +
 			"means Netskope has retired that route.\n\n" +
-			"Appliance health (`infrastructure`) is NOT searchable with this tool; read it through " +
-			"netskope_api at GET /api/v2/events/data/infrastructure.\n\n" +
+			"`infrastructure` is appliance and publisher health events, read from the stateless " +
+			"/api/v2/events/data/infrastructure; it answers one page, so `offset` may not page it.\n\n" +
 			"Query syntax is field/operator/value joined with `and`/`or`, e.g. " +
 			"`user eq 'a@b.com' and activity eq 'Upload'`. Always bound the window: an " +
 			"unqualified search over a busy tenant is slow and returns little of use. " +
@@ -157,8 +163,8 @@ func searchEvents(ctx context.Context, c *netskope.Client, in EventSearchInput) 
 
 	var out any
 	path := "/api/v2/events/datasearch/" + url.PathEscape(in.Type)
-	if in.Type == "audit" {
-		path = "/api/v2/events/data/audit"
+	if p, ok := dataPaths[in.Type]; ok {
+		path = p
 	}
 	if err := c.Do(ctx, http.MethodGet, path, q, nil, &out); err != nil {
 		return nil, err

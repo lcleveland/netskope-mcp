@@ -40,6 +40,8 @@ func All() []Resource {
 	rs = append(rs, ipsResources...)
 	rs = append(rs, aigResources...)
 	rs = append(rs, intelResources...)
+	rs = append(rs, clientResources...)
+	rs = append(rs, postureResources...)
 	return rs
 }
 
@@ -128,7 +130,19 @@ func registerResource(s *mcp.Server, c *netskope.Client, r Resource, o Options) 
 			DestructiveHint: &destructive,
 			OpenWorldHint:   ptr(true),
 		},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in Input) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in Input) (*mcp.CallToolResult, any, error) {
+		if slices.Contains(actions, in.Action) && r.needsConfirm(in.Action) {
+			ask, err := confirm(ctx, req, confirmMessage(r, in))
+			if err != nil {
+				return &mcp.CallToolResult{
+					IsError: true,
+					Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}},
+				}, nil, nil
+			}
+			if ask != nil {
+				return ask, nil, nil
+			}
+		}
 		out, err := r.call(ctx, c, actions, in)
 		if err != nil {
 			// A tenant-side failure is a result the model should see and reason
@@ -148,6 +162,69 @@ func registerResource(s *mcp.Server, c *netskope.Client, r Resource, o Options) 
 		return nil, out, nil
 	})
 	return true, nil
+}
+
+// confirm asks the user, through MCP elicitation, to approve a write before it
+// is sent. It returns a non-nil result when the call must go back to the client
+// to ask (the 2026-07-28 multi round-trip form), an error when the user did not
+// approve, and nil, nil when the write may go ahead.
+//
+// A client that does not support elicitation gets the old behaviour: the write
+// goes ahead, and the token's role stays the real gate. A client that does
+// support it but cannot be asked refuses, since every write this guards is
+// immediate and most cannot be undone.
+func confirm(ctx context.Context, req *mcp.CallToolRequest, msg string) (*mcp.CallToolResult, error) {
+	if req == nil || req.Session == nil || req.Params == nil {
+		return nil, nil
+	}
+	ip := req.Session.InitializeParams()
+	if ip == nil || ip.Capabilities == nil || ip.Capabilities.Elicitation == nil {
+		return nil, nil
+	}
+	params := &mcp.ElicitParams{
+		Mode:            "form",
+		Message:         msg,
+		RequestedSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+	}
+	var res *mcp.ElicitResult
+	switch {
+	case req.Params.InputResponses != nil:
+		// The retry of a call that asked: the client relays the user's answer.
+		res, _ = req.Params.InputResponses[confirmID].(*mcp.ElicitResult)
+		if res == nil {
+			return nil, fmt.Errorf("not sent: the retry carried no answer to %q", confirmID)
+		}
+	case ip.ProtocolVersion >= "2026-07-28":
+		// Server-initiated requests are forbidden on this revision (SEP-2322):
+		// hand the question back and let the client retry with the answer.
+		return &mcp.CallToolResult{InputRequests: mcp.InputRequestMap{confirmID: params}}, nil
+	default:
+		var err error
+		if res, err = req.Session.Elicit(ctx, params); err != nil {
+			return nil, fmt.Errorf("not sent: could not ask the user to confirm (%v)", err)
+		}
+	}
+	if res.Action != "accept" {
+		return nil, fmt.Errorf("not sent: the user did not approve it (%s)", res.Action)
+	}
+	return nil, nil
+}
+
+const confirmID = "confirm_write"
+
+func confirmMessage(r Resource, in Input) string {
+	msg := fmt.Sprintf("Allow %s %s", r.Name, in.Action)
+	if in.ID != "" {
+		msg += " on " + in.ID
+	}
+	msg += " in the Netskope tenant?"
+	if r.NoConfirm && in.Action != ActionDeploy {
+		return msg + " It is staged until the next deploy."
+	}
+	if in.Action.Destructive() {
+		return msg + " It takes effect immediately and cannot be undone."
+	}
+	return msg + " It takes effect immediately."
 }
 
 func actionHelp(actions []Action) string {

@@ -101,6 +101,31 @@ type Resource struct {
 	// get omits `members` without `attributes=members` (Netskope change, EOS
 	// 2026-03-31), and a get-modify-put would then wipe the member list.
 	GetQuery map[string]string
+	// NoConfirm skips the user confirmation on create/update: the writes here
+	// are staged until deploy, or only submit something for Netskope's review.
+	// Delete and deploy still confirm.
+	NoConfirm bool
+}
+
+// needsConfirm reports whether the user must approve an action first: deletes
+// have no undo, and everything else here changes live traffic at once.
+func (r Resource) needsConfirm(a Action) bool {
+	return a.Destructive() || a == ActionDeploy || (a.Write() && !r.NoConfirm)
+}
+
+// subPath is an ItemPath for read tools whose `id` is a path below the
+// collection (e.g. "agents/x/deployments"). Each segment is escaped, and empty,
+// "." and ".." segments are dropped, so an id cannot climb out of the collection.
+func subPath(collection string) func(string) string {
+	return func(id string) string {
+		p := collection
+		for _, seg := range strings.Split(id, "/") {
+			if seg != "" && seg != "." && seg != ".." {
+				p += "/" + url.PathEscape(seg)
+			}
+		}
+		return p
+	}
 }
 
 func (r Resource) itemPath(id string) string {

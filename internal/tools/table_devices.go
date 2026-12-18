@@ -33,4 +33,26 @@ var deviceResources = []Resource{
 			"array the route wants. Label priority is changed by a separate PATCH " +
 			"this tool does not send; use the UI to reorder.",
 	},
+	{
+		Name:       "netskope_devices",
+		Group:      "devices",
+		Title:      "Device inventory",
+		Collection: "/api/v2/steering/devices",
+		Actions:    []Action{ActionList},
+		Description: "Devices enrolled with the Netskope client: hostname, OS, client version, " +
+			"user and steering status. Endpoint: /api/v2/steering/devices.\n\n" +
+			"Page with `query.limit` and `query.offset`. Device tags are a POST lookup: " +
+			"netskope_api POST /api/v2/devices/device/tags/gettags. For when a device last " +
+			"changed state, netskope_event_search type `clientstatus` is the better source.",
+	},
+	{
+		Name:       "netskope_client_steering_config",
+		Group:      "devices",
+		Title:      "Client steering configuration",
+		Collection: "/api/v2/steering/globalconfig/clientconfiguration",
+		Actions:    []Action{ActionGet},
+		Description: "Tenant-wide steering settings for the Netskope client, by scope. " +
+			"Endpoint: /api/v2/steering/globalconfig/clientconfiguration/{scope}.\n\n" +
+			"`id` is the scope: `npa`, `nsc` or `ztna`. Read-only here.",
+	},
 }

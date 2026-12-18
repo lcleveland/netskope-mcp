@@ -168,3 +168,74 @@ func toolNames(t *testing.T, s *mcp.Server) []string {
 	}
 	return names
 }
+
+// Writes ask the user first when the client can be asked: a decline sends
+// nothing, an accept sends the write, and a client without elicitation keeps
+// the old behaviour.
+func TestWriteConfirmation(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		name    string
+		handler func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error)
+		sent    bool
+	}{
+		{"decline", func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			return &mcp.ElicitResult{Action: "decline"}, nil
+		}, false},
+		{"accept", func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			return &mcp.ElicitResult{Action: "accept", Content: map[string]any{}}, nil
+		}, true},
+		{"no elicitation", nil, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var writes int
+			fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet {
+					writes++
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Write([]byte(`{"status":"success","data":{}}`))
+			}))
+			t.Cleanup(fake.Close)
+			u, _ := url.Parse(fake.URL)
+			nc, err := netskope.New(netskope.Options{BaseURL: u, Token: "t", HTTPClient: fake.Client()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, _, err := New(&config.Config{BaseURL: u, Groups: config.Groups, Path: "/mcp"}, nc, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// In-memory negotiates 2026-07-28 (multi round-trip); the stateful
+			// HTTP handler the daemon serves takes the server-initiated path.
+			web := httptest.NewServer(Handler(&config.Config{Path: "/mcp"}, s, nil))
+			t.Cleanup(web.Close)
+			ct, st := mcp.NewInMemoryTransports()
+			if _, err := s.Connect(ctx, st, nil); err != nil {
+				t.Fatal(err)
+			}
+			for name, tr := range map[string]mcp.Transport{
+				"memory": ct,
+				"http":   &mcp.StreamableClientTransport{Endpoint: web.URL + "/mcp"},
+			} {
+				writes = 0
+				cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"},
+					&mcp.ClientOptions{ElicitationHandler: c.handler}).Connect(ctx, tr, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				out, err := cs.CallTool(ctx, &mcp.CallToolParams{
+					Name:      "netskope_ips_status",
+					Arguments: map[string]any{"action": "update", "body": map[string]any{"web": false}},
+				})
+				cs.Close()
+				if err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+				if sent := writes > 0; sent != c.sent || out.IsError == c.sent {
+					t.Fatalf("%s: writes=%d isError=%v, want sent=%v: %v", name, writes, out.IsError, c.sent, mustJSON(t, out.Content))
+				}
+			}
+		})
+	}
+}

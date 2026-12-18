@@ -48,9 +48,14 @@ var DefaultGroups = []string{"core", "npa", "policy", "events", "scim", "reporti
 //     with DLP_API_ERROR "Permission Error", full-access token or not.
 //   - "ips": tenant-wide IPS switches. One update changes threat blocking for
 //     every steered user, so it is never on by accident.
-//   - "devices", "aig": device classification and AI Gateway. Only useful on a
-//     tenant that uses them, and otherwise just context spent in tools/list.
-var Groups = append(slices.Clone(DefaultGroups), "internetaccess", "dlp", "devices", "ips", "aig")
+//   - "devices", "aig": device classification and inventory, and AI Gateway.
+//     Only useful on a tenant that uses them, and otherwise just context spent
+//     in tools/list.
+//   - "client": Netskope client configurations. Every write reaches enrolled
+//     clients at once, so it is never on by accident.
+//   - "spm", "aicc": SaaS posture and AI inventory reads, each separately
+//     licensed and scoped.
+var Groups = append(slices.Clone(DefaultGroups), "internetaccess", "dlp", "devices", "ips", "aig", "client", "spm", "aicc")
 
 // Config is the fully resolved configuration. Its String and LogValue methods
 // redact the secrets, so logging a Config by accident cannot leak one.

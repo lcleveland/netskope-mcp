@@ -143,3 +143,38 @@ func TestPatchUpdates(t *testing.T) {
 		t.Errorf("tools missing from the table: %v", want)
 	}
 }
+
+// A path-shaped id stays inside its collection.
+func TestSubPath(t *testing.T) {
+	p := subPath("/api/v2/aicc/inventory")
+	for id, want := range map[string]string{
+		"mcp-servers/github/violations": "/api/v2/aicc/inventory/mcp-servers/github/violations",
+		"../../scim/Users":              "/api/v2/aicc/inventory/scim/Users",
+		"apps/a b?x":                    "/api/v2/aicc/inventory/apps/a%20b%3Fx",
+	} {
+		if got := p(id); got != want {
+			t.Errorf("subPath(%q) = %q, want %q", id, got, want)
+		}
+	}
+}
+
+func TestNeedsConfirm(t *testing.T) {
+	live, staged := Resource{}, Resource{NoConfirm: true}
+	for _, c := range []struct {
+		r    Resource
+		a    Action
+		want bool
+	}{
+		{live, ActionUpdate, true},
+		{live, ActionCreate, true},
+		{live, ActionGet, false},
+		{live, ActionPolicyInUse, false},
+		{staged, ActionUpdate, false},
+		{staged, ActionDelete, true}, // no undo once deployed
+		{staged, ActionDeploy, true},
+	} {
+		if got := c.r.needsConfirm(c.a); got != c.want {
+			t.Errorf("NoConfirm=%v %s: needsConfirm = %v, want %v", c.r.NoConfirm, c.a, got, c.want)
+		}
+	}
+}

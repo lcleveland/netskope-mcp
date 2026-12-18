@@ -41,4 +41,14 @@ var ipsResources = []Resource{
 			"Removing an override is POST /api/v2/ips/deletesignatureoverrides, which this tool " +
 			"does not send. Look signatures up with netskope_api POST /api/v2/ips/getsignaturelist.",
 	},
+	{
+		Name:       "netskope_ips_threat_hunting",
+		Group:      "ips",
+		Title:      "IPS threat hunting config",
+		Collection: "/api/v2/ips/threathuntingconfig",
+		Singleton:  true,
+		Actions:    []Action{ActionGet},
+		Description: "The IPS threat hunting configuration. Endpoint: /api/v2/ips/threathuntingconfig. " +
+			"Read-only here.",
+	},
 }

@@ -27,6 +27,7 @@ var policyResources = []Resource{
 		Title:      "URL lists",
 		Collection: "/api/v2/policy/urllist",
 		Actions:    []Action{ActionList, ActionGet, ActionCreate, ActionUpdate, ActionDelete, ActionDeploy},
+		NoConfirm:  true, // staged until deploy, which still confirms
 		Description: "Named lists of URLs that real-time protection rules allow or block. " +
 			"Endpoint: /api/v2/policy/urllist.\n\n" +
 			"Bodies take `name` and a `data` object with `urls` (the entries) and `type` " +

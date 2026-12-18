@@ -174,6 +174,16 @@ find the function to enable; under the legacy flow it is the grant list directly
 | `/api/v2/incidents/update` | `netskope_incident_update` | — | `update`‡ |
 | `/api/v2/deviceclassification/rules`, `/tags` | `netskope_device_classification_rules`, `_tags` (opt-in) | `list`, `get` | `create`, `update`, `delete`† |
 | `/api/v2/ips/status`, `/allowlist`, `/signatureoverrides` | `netskope_ips_*` (opt-in) | `get` | `update` |
+| `/api/v2/ips/threathuntingconfig` | `netskope_ips_threat_hunting` (opt-in) | `get` | — read-only in code |
+| `/api/v2/steering/devices` | `netskope_devices` (opt-in) | `list` | — read-only in code |
+| `/api/v2/steering/globalconfig/clientconfiguration/{npa,nsc,ztna}` | `netskope_client_steering_config` (opt-in) | `get` | — read-only in code |
+| `/api/v2/clientconfiguration/client/config` | `netskope_client_configs` (opt-in) | `list`, `get` | `create`, `update`‡, `delete`† — live on clients at once |
+| `/api/v2/clientconfiguration/client/config/swgglobalattributes` | `netskope_swg_global_attributes` (opt-in) | `get` | `update`‡ — live on clients at once |
+| `/api/v2/atp/scans/urlscan`, `/filescan`, `/reports/{id}` | `netskope_atp_url_scans`, `netskope_atp_file_scans` | `get` (report) | `create` (submits for analysis) |
+| `/api/v2/nsiq/falsepositives` | `netskope_false_positives` | — | `create` (files a report for Netskope's review) |
+| `/api/v2/services/cci/tags` | `netskope_cci_tags` | `list`, `get` | — read-only in code |
+| `/api/v2/spm/*` | `netskope_spm` (opt-in) | `get` | — read-only in code |
+| `/api/v2/aicc/inventory/*` | `netskope_ai_inventory` (opt-in; AI Security Discovery scope) | `get` | — read-only in code |
 | `/api/v2/aig/aiproviders`, `/mcpservers`, `/ratelimits`, `/tokengroups` | `netskope_aig_*` (opt-in) | `list`, `get` | `create`, `update`‡, `delete`† |
 | `/api/v2/nsiq/urllookup` | `netskope_url_lookup` | lookup (POST, read-only) | — |
 | `/api/v2/nsiq/url/recategorizations` | `netskope_url_recategorizations` | `list`, `get` | `create` (files a request for Netskope's review) |
@@ -184,7 +194,7 @@ find the function to enable; under the legacy flow it is the grant list directly
 | `/api/v2/rbac/roles` | `netskope_rbac_roles` | `list`, `get` | — read-only in code |
 | `/api/v2/platform/administration/scim/Users` | `netskope_admins` | `list`, `get` | — read-only in code |
 | `/api/v2/reporting/aa/reports` | `netskope_reports` | `list`, `get` | — read-only in code |
-| `/api/v2/events/datasearch/*`, `/api/v2/events/data/audit` | `netskope_event_search`, `netskope_alert_search` | search | — read-only in code |
+| `/api/v2/events/datasearch/*`, `/api/v2/events/data/audit`, `/infrastructure` | `netskope_event_search`, `netskope_alert_search` | search | — read-only in code |
 
 † `delete` additionally requires `allowDestructive = true`; see [Write safety](#write-safety).
 
@@ -295,9 +305,18 @@ Not gated, and worth understanding: `update` can do as much damage as `delete` �
 a policy rule, repointing a private app at a different host. If that matters, the answer is
 a read-only token, not a flag here.
 
+**Confirmation.** When the MCP client supports elicitation, every write that takes effect at
+once — and every `delete` and `deploy` — first asks the user to approve it in the client,
+naming the tool, action and id. A decline (or a failed prompt) means nothing is sent. Writes
+that are only staged (URL list edits before `deploy`) or only file a request for Netskope's
+review (`netskope_url_recategorizations`) are not asked about. A client without elicitation
+gets the old behaviour: the write goes ahead and the token's role is the gate. This uses
+server-initiated elicitation, which needs the stateful HTTP session the server runs with; on a
+stateless 2026-07-28 session it would have to move to an MRTR `InputRequiredResult`.
+
 ## Tools
 
-31 tools by default (46 with every opt-in group), shaped one-per-resource with an `action` enum rather than one per
+35 tools by default (57 with every opt-in group), shaped one-per-resource with an `action` enum rather than one per
 endpoint. That is a deliberate trade: the community Netskope MCP exposes 84 tools, and a
 model picks well from ~20 well-described tools and poorly from ~90.
 
@@ -307,21 +326,24 @@ model picks well from ~20 well-described tools and poorly from ~90.
 | `npa` | `netskope_publishers`, `netskope_publisher_upgrade_profiles`, `netskope_local_brokers`, `netskope_private_apps`, `netskope_private_app_tags`, `netskope_npa_policy_rules`, `netskope_npa_policy_groups` |
 | `policy` | `netskope_url_lists`, `netskope_custom_categories`, `netskope_destination_profiles`, `netskope_network_profiles`, `netskope_service_profiles`, `netskope_dns_profiles`, `netskope_remote_proxies`, `netskope_domain_frontings` |
 | `internetaccess` | `netskope_realtime_policy_rules`, `netskope_realtime_policy_groups` — **not registered by default**§ |
-| `events` | `netskope_event_search` (`application`, `page`, `network`, `alert`, `incident`, `clientstatus`, `epdlp`, `audit`), `netskope_alert_search` |
+| `events` | `netskope_event_search` (`application`, `page`, `network`, `alert`, `incident`, `clientstatus`, `epdlp`, `audit`, `infrastructure`), `netskope_alert_search` |
 | `scim` | `netskope_scim_users`, `netskope_scim_groups`, `netskope_rbac_roles`, `netskope_admins` (admin roles and accounts, read-only) |
 | `reporting` | `netskope_reports` |
 | `steering` | `netskope_ipsec_tunnels`, `netskope_gre_tunnels` |
 | `dlp` | `netskope_dlp_profiles`, `netskope_dlp_rules`, `netskope_dlp_file_profiles`, `netskope_dlp_data_identifiers` — **opt-in**: the API is still in development at Netskope |
 | `incidents` | `netskope_watchlists`, `netskope_incident_update` |
-| `intel` | `netskope_url_lookup`, `netskope_url_recategorizations`, `netskope_cci_apps` |
-| `devices` | `netskope_device_classification_rules`, `netskope_device_classification_tags` — **opt-in** |
-| `ips` | `netskope_ips_status`, `netskope_ips_allowlist`, `netskope_ips_signature_overrides` — **opt-in**: tenant-wide threat blocking |
+| `intel` | `netskope_url_lookup`, `netskope_url_recategorizations`, `netskope_cci_apps`, `netskope_cci_tags`, `netskope_atp_url_scans`, `netskope_atp_file_scans`, `netskope_false_positives` |
+| `devices` | `netskope_device_classification_rules`, `netskope_device_classification_tags`, `netskope_devices`, `netskope_client_steering_config` — **opt-in** |
+| `ips` | `netskope_ips_status`, `netskope_ips_allowlist`, `netskope_ips_signature_overrides`, `netskope_ips_threat_hunting` — **opt-in**: tenant-wide threat blocking |
 | `aig` | `netskope_aig_ai_providers`, `netskope_aig_mcp_servers`, `netskope_aig_rate_limits`, `netskope_aig_token_groups` — **opt-in** |
+| `client` | `netskope_client_configs`, `netskope_swg_global_attributes` — **opt-in**: writes reach every enrolled client at once |
+| `spm` | `netskope_spm` (SaaS posture, read-only) — **opt-in** |
+| `aicc` | `netskope_ai_inventory` (AI apps, agents, MCP servers, models, read-only) — **opt-in** |
 
 Narrow the surface with `toolGroups` — it is not only a safety knob, since every registered
 tool costs context in the client's tool list.
 
-`dlp`, `devices`, `ips` and `aig` are not registered by default either: add them to
+`dlp`, `devices`, `ips`, `aig`, `client`, `spm` and `aicc` are not registered by default either: add them to
 `toolGroups` when the tenant uses them. `dlp` is off for the same reason as
 `internetaccess`: Netskope marks `/api/v2/services/dlp` as still under development, and
 until the account team enables it every call 403s. `ips` in particular changes threat blocking for every user.
@@ -366,7 +388,7 @@ list as a complete one, which is worse than an error.
 | `tenant` / `baseUrl` | tenant short name, or a full URL for a regional tenant — exactly one |
 | `apiTokenFile` | **required**; runtime path to the REST API v2 token |
 | `allowDestructive` (default `false`) | register delete actions |
-| `toolGroups` | default `core`, `npa`, `policy`, `events`, `scim`, `reporting`, `steering`, `incidents`, `intel`; opt-in `internetaccess` (see `enableInternetAccess`), `dlp`, `devices`, `ips`, `aig` |
+| `toolGroups` | default `core`, `npa`, `policy`, `events`, `scim`, `reporting`, `steering`, `incidents`, `intel`; opt-in `internetaccess` (see `enableInternetAccess`), `dlp`, `devices`, `ips`, `aig`, `client`, `spm`, `aicc` |
 | `enableInternetAccess` (default `false`) | register the real-time protection policy tools |
 | `listenAddress` (default `127.0.0.1`) / `port` (default `8231`) / `path` (default `/mcp`) | where the endpoint binds |
 | `bearerTokenFile` | shared secret required as `Authorization: Bearer`; effectively mandatory off loopback |

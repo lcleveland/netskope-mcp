@@ -26,9 +26,10 @@ func TestSearchEventsPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	for typ, want := range map[string]string{
-		"clientstatus": "/api/v2/events/datasearch/clientstatus",
-		"alert":        "/api/v2/events/datasearch/alert",
-		"audit":        "/api/v2/events/data/audit",
+		"clientstatus":   "/api/v2/events/datasearch/clientstatus",
+		"alert":          "/api/v2/events/datasearch/alert",
+		"audit":          "/api/v2/events/data/audit",
+		"infrastructure": "/api/v2/events/data/infrastructure",
 	} {
 		if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: typ}); err != nil {
 			t.Fatalf("%s: %v", typ, err)
@@ -37,8 +38,8 @@ func TestSearchEventsPaths(t *testing.T) {
 			t.Errorf("%s searched %s, want %s", typ, got, want)
 		}
 	}
-	if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: "infrastructure"}); err == nil {
-		t.Error("infrastructure accepted, want refused")
+	if _, err := searchEvents(context.Background(), c, EventSearchInput{Type: "dataexport"}); err == nil {
+		t.Error("unknown type accepted, want refused")
 	}
 
 	// audit filters by `type`, not JQL.

@@ -83,8 +83,9 @@ func registerAPI(s *mcp.Server, c *netskope.Client) {
 			"Enterprise Browser, AI gateway and so on. Path must start with /api/v2/.\n\n" +
 			"Reads only: GET, or POST to a lookup route whose last segment starts with `get` " +
 			"(e.g. /api/v2/users/getusers, /api/v2/incidents/users/getanomalies, the ADEM " +
-			"routes, or the user confidence index POST /api/v2/ubadatasvc/user/uci), with the " +
-			"query in `body`.\n\n" +
+			"routes under /api/v2/adem/users/, DEM alerts /api/v2/dem/alerts/getalerts, or the " +
+			"user confidence index POST /api/v2/ubadatasvc/user/uci), with the query in `body`. " +
+			"One DEM alert is GET /api/v2/dem/alerts/{id}.\n\n" +
 			"Prefer a dedicated tool when one exists (publishers, private apps, NPA policy, URL " +
 			"lists, custom categories, SCIM, events): their descriptions carry caveats a raw " +
 			"route does not. Routes vary by tenant and release; a 404 usually means the route is " +

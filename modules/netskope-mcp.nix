@@ -157,6 +157,9 @@ in
           "devices"
           "ips"
           "aig"
+          "client"
+          "spm"
+          "aicc"
         ]
       );
       default = [
@@ -180,8 +183,9 @@ in
         every registered tool costs context in the client's tool list, so a
         deployment that only cares about Private Access should say so.
 
-        `devices`, `ips` and `aig` are accepted but not in the default: add them
-        explicitly. `ips` in particular changes threat blocking tenant-wide.
+        `devices`, `ips`, `aig`, `client`, `spm` and `aicc` are accepted but not in
+        the default: add them explicitly. `ips` changes threat blocking tenant-wide,
+        and `client` writes reach every enrolled Netskope client at once.
         The real-time protection tools are not in this list; they have their own
         {option}`enableInternetAccess` switch.
       '';
