@@ -230,6 +230,9 @@ func confirm(req *mcp.CallToolRequest, msg string) (*mcp.CallToolResult, error) 
 		if r.Action != "accept" {
 			return nil, fmt.Errorf("not sent: the user did not approve it (%s)", r.Action)
 		}
+		if r.Content["batch"] == true {
+			grantBatch(req, time.Now())
+		}
 		return nil, nil
 	}
 	if req.Session == nil {
@@ -238,15 +241,21 @@ func confirm(req *mcp.CallToolRequest, msg string) (*mcp.CallToolResult, error) 
 	if ip := req.Session.InitializeParams(); ip == nil || ip.Capabilities == nil || ip.Capabilities.Elicitation == nil {
 		return nil, nil
 	}
+	if batched(req, time.Now()) {
+		return nil, nil
+	}
 	state, err := newState(req, time.Now())
 	if err != nil {
 		return nil, err
 	}
 	return &mcp.CallToolResult{
 		InputRequests: mcp.InputRequestMap{confirmID: &mcp.ElicitParams{
-			Mode:            "form",
-			Message:         msg,
-			RequestedSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+			Mode:    "form",
+			Message: msg,
+			RequestedSchema: map[string]any{"type": "object", "properties": map[string]any{
+				"batch": map[string]any{"type": "boolean", "default": false, "title": "Apply to the rest of this batch",
+					"description": "For 10 minutes, the same action, reason and settings on other objects run without asking"},
+			}},
 		}},
 		RequestState: state,
 	}, nil

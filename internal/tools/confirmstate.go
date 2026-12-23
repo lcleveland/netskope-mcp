@@ -105,3 +105,36 @@ func verifyState(req *mcp.CallToolRequest, now time.Time) error {
 	spentNonces.m[parts[0]] = time.Unix(at, 0).Add(confirmTTL)
 	return nil
 }
+
+// batches holds batch approvals: when the person ticks "batch", the same call
+// on other objects (only id differs) goes ahead without asking until expiry.
+var batches = struct {
+	sync.Mutex
+	m map[string]time.Time
+}{m: map[string]time.Time{}}
+
+// batchDigest is callDigest without the target id.
+func batchDigest(req *mcp.CallToolRequest) (string, bool) {
+	var args map[string]any
+	if json.Unmarshal(req.Params.Arguments, &args) != nil {
+		return "", false
+	}
+	delete(args, "id")
+	b, err := json.Marshal(args)
+	return req.Params.Name + "\x00" + string(b), err == nil
+}
+
+func grantBatch(req *mcp.CallToolRequest, now time.Time) {
+	if d, ok := batchDigest(req); ok {
+		batches.Lock()
+		batches.m[d] = now.Add(confirmTTL)
+		batches.Unlock()
+	}
+}
+
+func batched(req *mcp.CallToolRequest, now time.Time) bool {
+	d, ok := batchDigest(req)
+	batches.Lock()
+	defer batches.Unlock()
+	return ok && now.Before(batches.m[d])
+}
