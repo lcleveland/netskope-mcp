@@ -23,7 +23,7 @@ var intelResources = []Resource{
 			"\"requester@company.com\", \"recat_requests\": [{\"url\": \"https://example.com\", " +
 			"\"suggested_categories\": [\"Technology\"]}], \"justification\": \"why\"}` (up to 5 " +
 			"categories per URL, justification up to 2000 characters). Check the current category " +
-			"with netskope_url_lookup first.\n\n" +
+			"with netskope_url_lookup first. Netskope refuses requests for URLs on its Verified List.\n\n" +
 			"`list` covers the last 90 days, 10 per page: filter with `query.status` (received, " +
 			"inprogress, completed, rejected), `query.starttime`/`query.endtime` (epoch seconds) and " +
 			"page with `query.offset`. `get` takes the `task_id`.",
