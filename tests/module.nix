@@ -111,6 +111,12 @@ let
     assert '"delete"' not in blob, "a tool advertises delete"
 
     names = sorted(t["name"] for t in tools)
+
+    # Claude Code allows every tool and asks on *_write: anything not named
+    # *_write must be read-only, and anything named *_write must write.
+    for t in tools:
+        ro = t.get("annotations", {}).get("readOnlyHint", False)
+        assert ro != t["name"].endswith("_write"), t["name"]
     assert "netskope_tenant_info" in names, names
 
     # Call a read-only tool, so the token gets exercised end to end against the
@@ -203,6 +209,17 @@ pkgs.testers.runNixOSTest {
 
     with subtest("a full MCP session works and advertises no delete action"):
         print(machine.succeed("mcp-probe"))
+
+    with subtest("Claude Code asks before every *_write tool"):
+        import json
+        got = json.loads(machine.succeed(
+            "cat /etc/claude-code/managed-settings.d/netskope-mcp.json"
+        ))
+        want = {"permissions": {
+            "allow": ["mcp__netskope__*"],
+            "ask": ["mcp__netskope__*_write"],
+        }}
+        assert got == want, got
 
     with subtest("the token reached the tenant"):
         # Proves the whole path: LoadCredential -> $CREDENTIALS_DIRECTORY ->

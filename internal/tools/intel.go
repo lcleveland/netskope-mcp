@@ -25,7 +25,7 @@ func registerURLLookup(s *mcp.Server, c *netskope.Client) {
 			"changes).\n\n" +
 			"The first step when a user reports a site blocked or allowed unexpectedly: compare the " +
 			"categories here with the policy that fired (netskope_event_search type=page). If " +
-			"Netskope has the category wrong, file netskope_url_recategorizations `create`.",
+			"Netskope has the category wrong, file netskope_url_recategorizations_write `create`.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(true)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in URLLookupInput) (*mcp.CallToolResult, any, error) {
 		out, err := lookupURLs(ctx, c, in)

@@ -44,6 +44,7 @@ func instructions(cfg *config.Config) string {
 	s := "Tools for a Netskope tenant at " + cfg.BaseURL.String() + ", over REST API v2.\n\n" +
 		"Call netskope_tenant_info first if anything fails: it distinguishes a wrong tenant " +
 		"URL from a rejected token from a token with too narrow a role.\n\n" +
+		"Every tool that changes the tenant ends in _write; the rest only read.\n\n" +
 		"This is production security infrastructure. NPA policy rule order is significant and " +
 		"the first match wins, so read the current ordering before inserting a rule. URL list " +
 		"edits do not affect live traffic until they are deployed, but destination profile, " +

@@ -301,6 +301,28 @@ in
       '';
     };
 
+    claudeCode = {
+      permissions = mkOption {
+        type = types.bool;
+        default = true;
+        description = ''
+          Install a Claude Code managed-settings drop-in that allows this server's
+          read tools without a prompt and asks before every `*_write` tool. Rules
+          use {option}`claudeCode.serverName`, the name the server was added to
+          Claude Code under.
+        '';
+      };
+
+      serverName = mkOption {
+        type = types.str;
+        default = "netskope";
+        description = ''
+          The name this server was added to Claude Code under (`claude mcp add
+          <name> ...`): its tools appear there as `mcp__<name>__<tool>`.
+        '';
+      };
+    };
+
     extraArgs = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -324,6 +346,18 @@ in
   config = lib.mkMerge [
     (mkIf cfg.installCli {
       environment.systemPackages = [ cfg.package ];
+    })
+
+    # The server names every tool that can change the tenant *_write, so one
+    # allow rule plus one ask rule covers the whole surface. Also on a stdio-only
+    # workstation (installCli without enable), which is where Claude Code runs.
+    (mkIf ((cfg.enable || cfg.installCli) && cfg.claudeCode.permissions) {
+      environment.etc."claude-code/managed-settings.d/netskope-mcp.json".text = builtins.toJSON {
+        permissions = {
+          allow = [ "mcp__${cfg.claudeCode.serverName}__*" ];
+          ask = [ "mcp__${cfg.claudeCode.serverName}__*_write" ];
+        };
+      };
     })
 
     (mkIf cfg.enable {

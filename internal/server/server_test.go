@@ -14,6 +14,7 @@ import (
 
 	"github.com/lcleveland/netskope-mcp/internal/config"
 	"github.com/lcleveland/netskope-mcp/internal/netskope"
+	"github.com/lcleveland/netskope-mcp/internal/tools"
 )
 
 func testServer(t *testing.T, allowDestructive bool) *mcp.Server {
@@ -102,7 +103,7 @@ func TestDeleteNotAdvertisedWhenDisallowed(t *testing.T) {
 	}
 
 	out, err := cs.CallTool(ctx, &mcp.CallToolParams{
-		Name:      "netskope_publishers",
+		Name:      "netskope_publishers_write",
 		Arguments: map[string]any{"action": "delete", "id": "1"},
 	})
 	if err != nil {
@@ -121,7 +122,7 @@ func TestDeleteAdvertisedWhenAllowed(t *testing.T) {
 	}
 	found := false
 	for _, tool := range res.Tools {
-		if tool.Name != "netskope_publishers" {
+		if tool.Name != "netskope_publishers_write" {
 			continue
 		}
 		found = strings.Contains(mustJSON(t, tool.InputSchema), `"delete"`)
@@ -139,6 +140,42 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// The permission split Claude Code relies on (allow mcp__netskope__*, ask on
+// mcp__netskope__*_write): with every write enabled, a tool that is not named
+// *_write must be read-only, and one that can write must be named *_write.
+func TestWriteToolsNamedWrite(t *testing.T) {
+	res, err := connect(t, testServerWithGroups(t, config.Groups, true)).ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var writes int
+	for _, tool := range res.Tools {
+		isWrite := strings.HasSuffix(tool.Name, "_write")
+		if isWrite {
+			writes++
+		}
+		if ro := tool.Annotations != nil && tool.Annotations.ReadOnlyHint; ro == isWrite {
+			t.Errorf("%s: ReadOnlyHint=%v, but name ends in _write=%v", tool.Name, ro, isWrite)
+		}
+		var schema struct {
+			Properties struct {
+				Action struct{ Enum []tools.Action }
+			}
+		}
+		if err := json.Unmarshal([]byte(mustJSON(t, tool.InputSchema)), &schema); err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range schema.Properties.Action.Enum {
+			if a.Write() != isWrite {
+				t.Errorf("%s offers action %q (write=%v)", tool.Name, a, a.Write())
+			}
+		}
+	}
+	if writes == 0 {
+		t.Fatal("no _write tools registered with every write enabled")
+	}
 }
 
 // The internetaccess API is still in development and has to be enabled per
@@ -225,7 +262,7 @@ func TestWriteConfirmation(t *testing.T) {
 					t.Fatal(err)
 				}
 				out, err := cs.CallTool(ctx, &mcp.CallToolParams{
-					Name:      "netskope_ips_status",
+					Name:      "netskope_ips_status_write",
 					Arguments: map[string]any{"action": "update", "body": map[string]any{"web": false}},
 				})
 				cs.Close()
@@ -277,7 +314,7 @@ func TestForgedConfirmationRefused(t *testing.T) {
 	t.Cleanup(func() { cs.Close() })
 
 	out, err := cs.CallTool(ctx, &mcp.CallToolParams{
-		Name:           "netskope_ips_status",
+		Name:           "netskope_ips_status_write",
 		Arguments:      map[string]any{"action": "update", "body": map[string]any{"web": false}},
 		InputResponses: mcp.InputResponseMap{"confirm_write": &mcp.ElicitResult{Action: "accept"}},
 		RequestState:   "forged.0.x",

@@ -78,9 +78,7 @@ func Register(s *mcp.Server, c *netskope.Client, o Options) (int, error) {
 		if err != nil {
 			return n, fmt.Errorf("registering %s: %w", r.Name, err)
 		}
-		if added {
-			n++
-		}
+		n += added
 	}
 	if o.enabled("events") {
 		n += registerEvents(s, c)
@@ -106,25 +104,55 @@ func Register(s *mcp.Server, c *netskope.Client, o Options) (int, error) {
 // skip it -- but (1) and (2) are what stop the model from trying in the first
 // place, which is the difference between a refusal the user sees and a refusal
 // that never needed to happen.
-func registerResource(s *mcp.Server, c *netskope.Client, r Resource, o Options) (bool, error) {
+//
+// Each resource is split into two tools from the same code: r.Name holds the
+// read actions and r.Name+"_write" the write actions (Action.Write), so a client
+// can allow every tool and ask only on *_write. A tool with no actions left after
+// filtering is not registered.
+func registerResource(s *mcp.Server, c *netskope.Client, r Resource, o Options) (int, error) {
 	actions := slices.Clone(r.Actions)
 	if !o.AllowDestructive {
 		actions = slices.DeleteFunc(actions, Action.Destructive)
 	}
-	if len(actions) == 0 {
-		// Nothing left to do: registering a tool that can only fail would waste
-		// context in every tools/list for no benefit.
-		o.Logger.Debug("skipping tool with no enabled actions", "tool", r.Name)
-		return false, nil
+	writes := slices.DeleteFunc(slices.Clone(actions), func(a Action) bool { return !a.Write() })
+	reads := slices.DeleteFunc(actions, Action.Write)
+	read, write := r, r
+	write.Name = r.Name + "_write"
+	both := len(reads) > 0 && len(writes) > 0
+	n := 0
+	for _, t := range []struct {
+		r       Resource
+		actions []Action
+		other   string
+	}{{read, reads, write.Name}, {write, writes, read.Name}} {
+		if len(t.actions) == 0 {
+			// Registering a tool that can only fail would waste context in
+			// every tools/list for no benefit.
+			o.Logger.Debug("skipping tool with no enabled actions", "tool", t.r.Name)
+			continue
+		}
+		other := ""
+		if both {
+			other = t.other
+		}
+		if err := addResourceTool(s, c, t.r, t.actions, other, o); err != nil {
+			return n, err
+		}
+		n++
 	}
+	return n, nil
+}
 
+// addResourceTool registers one half of a resource. other names the sibling
+// tool, if registered, so each description points at the other half.
+func addResourceTool(s *mcp.Server, c *netskope.Client, r Resource, actions []Action, other string, o Options) error {
 	schema, err := jsonschema.For[Input](nil)
 	if err != nil {
-		return false, fmt.Errorf("deriving input schema: %w", err)
+		return fmt.Errorf("deriving input schema: %w", err)
 	}
 	prop, ok := schema.Properties["action"]
 	if !ok || prop == nil {
-		return false, fmt.Errorf("input schema has no `action` property")
+		return fmt.Errorf("input schema has no `action` property")
 	}
 	prop.Enum = make([]any, len(actions))
 	for i, a := range actions {
@@ -137,7 +165,7 @@ func registerResource(s *mcp.Server, c *netskope.Client, r Resource, o Options) 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        r.Name,
 		Title:       r.Title,
-		Description: r.Description + actionHelp(actions),
+		Description: r.Description + actionHelp(actions, other),
 		InputSchema: schema,
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    readOnly,
@@ -175,7 +203,7 @@ func registerResource(s *mcp.Server, c *netskope.Client, r Resource, o Options) 
 		}
 		return nil, out, nil
 	})
-	return true, nil
+	return nil
 }
 
 // confirm asks the user, through MCP elicitation, to approve a write before it
@@ -241,12 +269,19 @@ func confirmMessage(r Resource, in Input) string {
 	return msg + " It takes effect immediately."
 }
 
-func actionHelp(actions []Action) string {
+func actionHelp(actions []Action, other string) string {
 	var b strings.Builder
 	b.WriteString("\n\nAvailable actions: ")
 	b.WriteString(joinActions(actions))
 	b.WriteString(".")
-	if !slices.ContainsFunc(actions, Action.Destructive) {
+	write := slices.ContainsFunc(actions, Action.Write)
+	switch {
+	case other != "" && write:
+		b.WriteString(" Read with " + other + ".")
+	case other != "":
+		b.WriteString(" Changes go through " + other + ".")
+	}
+	if write && !slices.ContainsFunc(actions, Action.Destructive) {
 		b.WriteString(" Deleting through this server is disabled by the operator.")
 	}
 	return b.String()

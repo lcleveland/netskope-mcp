@@ -30,7 +30,7 @@ var dlpResources = []Resource{
 		Actions:    crud,
 		Description: "DLP content rules: the match conditions (data identifiers, dictionaries, " +
 			"thresholds, severity) that DLP profiles combine. Endpoint: /api/v2/services/dlp/rules/content.\n\n" +
-			"Changes go live only after netskope_dlp_profiles `deploy`." + dlpGateNote,
+			"Changes go live only after netskope_dlp_profiles_write `deploy`." + dlpGateNote,
 	},
 	{
 		Name:       "netskope_dlp_file_profiles",
@@ -40,7 +40,7 @@ var dlpResources = []Resource{
 		Actions:    crud,
 		Description: "File profiles: file type, size, name and hash conditions used by DLP profiles " +
 			"and file-type policy. Endpoint: /api/v2/services/dlp/fileprofiles.\n\n" +
-			"Changes go live only after netskope_dlp_profiles `deploy`." + dlpGateNote,
+			"Changes go live only after netskope_dlp_profiles_write `deploy`." + dlpGateNote,
 	},
 	{
 		Name:       "netskope_dlp_data_identifiers",
@@ -50,7 +50,7 @@ var dlpResources = []Resource{
 		Actions:    crud,
 		Description: "Custom data identifiers: the regex-based entities content rules match on. " +
 			"Endpoint: /api/v2/services/dlp/entities/dataidentifiers.\n\n" +
-			"Changes go live only after netskope_dlp_profiles `deploy`. A bad regex matches " +
+			"Changes go live only after netskope_dlp_profiles_write `deploy`. A bad regex matches " +
 			"everything or nothing; prove it on a profile no policy uses before deploying." + dlpGateNote,
 	},
 }

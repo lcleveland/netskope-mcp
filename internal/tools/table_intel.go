@@ -102,6 +102,6 @@ var intelResources = []Resource{
 			"\"malware\", \"reason\": \"why it is legitimate\"}}` (`detection_type` and " +
 			"`reason` optional). It goes to Netskope's research team for review and changes " +
 			"nothing on this tenant; it cannot be withdrawn here. For a wrong web category, " +
-			"use netskope_url_recategorizations instead.",
+			"use netskope_url_recategorizations_write instead.",
 	},
 }

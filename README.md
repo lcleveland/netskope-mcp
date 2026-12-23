@@ -171,7 +171,7 @@ find the function to enable; under the legacy flow it is the grant list directly
 | `/api/v2/services/dlp/fileprofiles` | `netskope_dlp_file_profiles` | `list`, `get` | `create`, `update`, `delete`† |
 | `/api/v2/services/dlp/entities/dataidentifiers` | `netskope_dlp_data_identifiers` | `list`, `get` | `create`, `update`, `delete`† |
 | `/api/v2/incidents/watchlists` | `netskope_watchlists` | `list`, `get` | `create`, `update`‡, `delete`† |
-| `/api/v2/incidents/update` | `netskope_incident_update` | — | `update`‡ |
+| `/api/v2/incidents/update` | `netskope_incident_update_write` | — | `update`‡ |
 | `/api/v2/deviceclassification/rules`, `/tags` | `netskope_device_classification_rules`, `_tags` (opt-in) | `list`, `get` | `create`, `update`, `delete`† |
 | `/api/v2/ips/status`, `/allowlist`, `/signatureoverrides` | `netskope_ips_*` (opt-in) | `get` | `update` |
 | `/api/v2/ips/threathuntingconfig` | `netskope_ips_threat_hunting` (opt-in) | `get` | — read-only in code |
@@ -180,7 +180,7 @@ find the function to enable; under the legacy flow it is the grant list directly
 | `/api/v2/clientconfiguration/client/config` | `netskope_client_configs` (opt-in) | `list`, `get` | `create`, `update`‡, `delete`† — live on clients at once |
 | `/api/v2/clientconfiguration/client/config/swgglobalattributes` | `netskope_swg_global_attributes` (opt-in) | `get` | `update`‡ — live on clients at once |
 | `/api/v2/atp/scans/urlscan`, `/filescan`, `/reports/{id}` | `netskope_atp_url_scans`, `netskope_atp_file_scans` | `get` (report) | `create` (submits for analysis) |
-| `/api/v2/nsiq/falsepositives` | `netskope_false_positives` | — | `create` (files a report for Netskope's review) |
+| `/api/v2/nsiq/falsepositives` | `netskope_false_positives_write` | — | `create` (files a report for Netskope's review) |
 | `/api/v2/services/cci/tags` | `netskope_cci_tags` | `list`, `get` | — read-only in code |
 | `/api/v2/spm/*` | `netskope_spm` (opt-in) | `get` | — read-only in code |
 | `/api/v2/aicc/inventory/*` | `netskope_ai_inventory` (opt-in; AI Security Discovery scope) | `get` | — read-only in code |
@@ -197,6 +197,9 @@ find the function to enable; under the legacy flow it is the grant list directly
 | `/api/v2/events/datasearch/*`, `/api/v2/events/data/audit`, `/infrastructure` | `netskope_event_search`, `netskope_alert_search` | search | — read-only in code |
 
 † `delete` additionally requires `allowDestructive = true`; see [Write safety](#write-safety).
+
+The write column's actions are on the tool's `_write` twin (e.g. `netskope_publishers_write`);
+see [Tools](#tools).
 
 ‡ `update` is sent as `PATCH`, not `PUT`: the gateway registers no `PUT` route at item level
 there. See `Resource.UpdateMethod`. For the SCIM tools that makes the `update` body a SCIM
@@ -309,7 +312,7 @@ a read-only token, not a flag here.
 once — and every `delete` and `deploy` — first asks the user to approve it in the client,
 naming the tool, action and id. A decline (or a failed prompt) means nothing is sent. Writes
 that are only staged (URL list edits before `deploy`) or only file a request for Netskope's
-review (`netskope_url_recategorizations`) are not asked about. A client without elicitation
+review (`netskope_url_recategorizations_write`) are not asked about. A client without elicitation
 gets the old behaviour: the write goes ahead and the token's role is the gate. The question
 travels as an input-required result (the SDK turns it into a server-sent elicitation on
 pre-2026-07-28 sessions), and the SDK keeps nothing between rounds, so the answer is bound to
@@ -319,7 +322,7 @@ expired (10 min) state, or an answer without one is refused and nothing reaches 
 
 ## Tools
 
-35 tools by default (57 with every opt-in group), shaped one-per-resource with an `action` enum rather than one per
+58 tools by default (95 with every opt-in group), shaped one-per-resource with an `action` enum rather than one per
 endpoint. That is a deliberate trade: the community Netskope MCP exposes 84 tools, and a
 model picks well from ~20 well-described tools and poorly from ~90.
 
@@ -334,14 +337,24 @@ model picks well from ~20 well-described tools and poorly from ~90.
 | `reporting` | `netskope_reports` |
 | `steering` | `netskope_ipsec_tunnels`, `netskope_gre_tunnels` |
 | `dlp` | `netskope_dlp_profiles`, `netskope_dlp_rules`, `netskope_dlp_file_profiles`, `netskope_dlp_data_identifiers` — **opt-in**: the API is still in development at Netskope |
-| `incidents` | `netskope_watchlists`, `netskope_incident_update` |
-| `intel` | `netskope_url_lookup`, `netskope_url_recategorizations`, `netskope_cci_apps`, `netskope_cci_tags`, `netskope_atp_url_scans`, `netskope_atp_file_scans`, `netskope_false_positives` |
+| `incidents` | `netskope_watchlists`, `netskope_incident_update_write` |
+| `intel` | `netskope_url_lookup`, `netskope_url_recategorizations`, `netskope_cci_apps`, `netskope_cci_tags`, `netskope_atp_url_scans`, `netskope_atp_file_scans`, `netskope_false_positives_write` |
 | `devices` | `netskope_device_classification_rules`, `netskope_device_classification_tags`, `netskope_devices`, `netskope_client_steering_config` — **opt-in** |
 | `ips` | `netskope_ips_status`, `netskope_ips_allowlist`, `netskope_ips_signature_overrides`, `netskope_ips_threat_hunting` — **opt-in**: tenant-wide threat blocking |
 | `aig` | `netskope_aig_ai_providers`, `netskope_aig_mcp_servers`, `netskope_aig_rate_limits`, `netskope_aig_token_groups` — **opt-in** |
 | `client` | `netskope_client_configs`, `netskope_swg_global_attributes` — **opt-in**: writes reach every enrolled client at once |
 | `spm` | `netskope_spm` (SaaS posture, read-only) — **opt-in** |
 | `aicc` | `netskope_ai_inventory` (AI apps, agents, MCP servers, models, read-only) — **opt-in** |
+
+Each resource is split in two: `<name>` carries only the read actions and is annotated
+read-only, `<name>_write` carries the actions that change the tenant (`create`, `update`,
+`delete`, `deploy`, `revert`, `patch_values`, and the ATP scan submissions). Every tool
+that can write ends in `_write`, so a client can allow everything and prompt only on
+`*_write` — the NixOS module installs exactly that rule for Claude Code
+(`claudeCode.permissions`). A `_write` half with nothing enabled is not registered.
+Write-only resources exist only as `_write`: `netskope_incident_update_write`,
+`netskope_false_positives_write`. The tables here name the resource; the write column's
+actions live on its `_write` tool.
 
 Narrow the surface with `toolGroups` — it is not only a safety knob, since every registered
 tool costs context in the client's tool list.
@@ -360,8 +373,8 @@ At startup the server also reads each enabled tool's route once (a one-record li
 singleton get) and leaves out any tool the tenant answers with 404 (no such route) or
 401/403 (module unlicensed or outside the role); the log names each one at info level. A
 timeout, 5xx or 429 keeps the tool, and if the baseline publishers read fails nothing is
-hidden. Tools with no safe read (create- or update-only, e.g. `netskope_false_positives`,
-`netskope_incident_update`) are always kept.
+hidden. Tools with no safe read (create- or update-only, e.g. `netskope_false_positives_write`,
+`netskope_incident_update_write`) are always kept.
 A module licensed later reappears on the next restart.
 
 `netskope_tenant_info` is the one to call first when anything fails: it separates a wrong
@@ -407,6 +420,8 @@ list as a complete one, which is worse than an error.
 | `openFirewall` (default `false`) | open `port`; asserted against a loopback `listenAddress` |
 | `requestTimeout` (default `30s`) / `logLevel` (default `info`) | client and logging |
 | `user` / `group` (default: `DynamicUser`) | run as a static user instead |
+| `claudeCode.permissions` (default `true`) | install `/etc/claude-code/managed-settings.d/netskope-mcp.json`: allow `mcp__<serverName>__*`, ask on `mcp__<serverName>__*_write` (with `enable` or `installCli`) |
+| `claudeCode.serverName` (default `netskope`) | the name the server was added to Claude Code under |
 | `extraArgs` / `environment` | escape hatches; never put a secret in either |
 
 Eval-time assertions catch the misconfigurations worth catching early: a missing token,

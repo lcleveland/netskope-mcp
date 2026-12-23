@@ -258,4 +258,32 @@ in
       !(config.systemd.services ? netskope-mcp)
       || throw "the service unit was defined with enable = false";
     pkgs.runCommand "netskope-mcp-cli-without-service" { } "touch $out";
+
+  # The default drop-in lets Claude Code run read tools unprompted and ask on
+  # every *_write tool, under the configured server name; opting out removes it.
+  module-claude-code-permissions =
+    let
+      etc = (ok "module-claude-code-permissions" (evalModule base)).environment.etc;
+      renamed =
+        (evalModule (lib.recursiveUpdate base { services.netskope-mcp.claudeCode.serverName = "ns"; }))
+        .environment.etc;
+      off =
+        (evalModule (lib.recursiveUpdate base { services.netskope-mcp.claudeCode.permissions = false; }))
+        .environment.etc;
+      file = "claude-code/managed-settings.d/netskope-mcp.json";
+      want = name: {
+        permissions = {
+          allow = [ "mcp__${name}__*" ];
+          ask = [ "mcp__${name}__*_write" ];
+        };
+      };
+    in
+    assert
+      builtins.fromJSON etc.${file}.text == want "netskope"
+      || throw "unexpected Claude Code drop-in: ${etc.${file}.text}";
+    assert
+      builtins.fromJSON renamed.${file}.text == want "ns"
+      || throw "claudeCode.serverName did not reach the drop-in";
+    assert !(off ? ${file}) || throw "claudeCode.permissions = false still installed the drop-in";
+    pkgs.runCommand "netskope-mcp-claude-code-permissions" { } "touch $out";
 }
