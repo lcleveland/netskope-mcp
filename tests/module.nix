@@ -210,16 +210,15 @@ pkgs.testers.runNixOSTest {
     with subtest("a full MCP session works and advertises no delete action"):
         print(machine.succeed("mcp-probe"))
 
-    with subtest("Claude Code asks before every *_write tool"):
+    with subtest("Claude Code allows the read tools and leaves *_write ones to prompt"):
         import json
         got = json.loads(machine.succeed(
             "cat /etc/claude-code/managed-settings.d/netskope-mcp.json"
         ))
-        want = {"permissions": {
-            "allow": ["mcp__netskope__*"],
-            "ask": ["mcp__netskope__*_write"],
-        }}
-        assert got == want, got
+        allow = got["permissions"]["allow"]
+        assert list(got["permissions"]) == ["allow"], got
+        assert "mcp__netskope__netskope_tenant_info" in allow, allow
+        assert not any(a.endswith("_write") or "*" in a for a in allow), allow
 
     with subtest("the token reached the tenant"):
         # Proves the whole path: LoadCredential -> $CREDENTIALS_DIRECTORY ->

@@ -420,7 +420,7 @@ list as a complete one, which is worse than an error.
 | `openFirewall` (default `false`) | open `port`; asserted against a loopback `listenAddress` |
 | `requestTimeout` (default `30s`) / `logLevel` (default `info`) | client and logging |
 | `user` / `group` (default: `DynamicUser`) | run as a static user instead |
-| `claudeCode.permissions` (default `true`) | install `/etc/claude-code/managed-settings.d/netskope-mcp.json`: allow `mcp__<serverName>__*`, ask on `mcp__<serverName>__*_write` (with `enable` or `installCli`) |
+| `claudeCode.permissions` (default `true`) | install `/etc/claude-code/managed-settings.d/netskope-mcp.json`: allow the read tools by name, from `internal/server/claude_read_tools.json` (a test keeps it equal to the served read tools); each `*_write` tool gets Claude Code's normal prompt, where "don't ask again" allows it for good (with `enable` or `installCli`) |
 | `claudeCode.serverName` (default `netskope`) | the name the server was added to Claude Code under |
 | `extraArgs` / `environment` | escape hatches; never put a secret in either |
 

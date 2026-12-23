@@ -259,8 +259,8 @@ in
       || throw "the service unit was defined with enable = false";
     pkgs.runCommand "netskope-mcp-cli-without-service" { } "touch $out";
 
-  # The default drop-in lets Claude Code run read tools unprompted and ask on
-  # every *_write tool, under the configured server name; opting out removes it.
+  # The default drop-in lets Claude Code run read tools unprompted and leaves
+  # every *_write tool to its normal prompt, under the configured server name; opting out removes it.
   module-claude-code-permissions =
     let
       etc = (ok "module-claude-code-permissions" (evalModule base)).environment.etc;
@@ -273,8 +273,7 @@ in
       file = "claude-code/managed-settings.d/netskope-mcp.json";
       want = name: {
         permissions = {
-          allow = [ "mcp__${name}__*" ];
-          ask = [ "mcp__${name}__*_write" ];
+          allow = map (t: "mcp__${name}__${t}") (lib.importJSON ../internal/server/claude_read_tools.json);
         };
       };
     in

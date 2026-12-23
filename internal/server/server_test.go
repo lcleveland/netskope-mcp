@@ -142,8 +142,8 @@ func mustJSON(t *testing.T, v any) string {
 	return string(b)
 }
 
-// The permission split Claude Code relies on (allow mcp__netskope__*, ask on
-// mcp__netskope__*_write): with every write enabled, a tool that is not named
+// The permission split Claude Code relies on (allow the read tools in
+// claude_read_tools.json, prompt on *_write): with every write enabled, a tool that is not named
 // *_write must be read-only, and one that can write must be named *_write.
 func TestWriteToolsNamedWrite(t *testing.T) {
 	res, err := connect(t, testServerWithGroups(t, config.Groups, true)).ListTools(context.Background(), nil)
@@ -151,10 +151,13 @@ func TestWriteToolsNamedWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	var writes int
+	var reads []string
 	for _, tool := range res.Tools {
 		isWrite := strings.HasSuffix(tool.Name, "_write")
 		if isWrite {
 			writes++
+		} else {
+			reads = append(reads, tool.Name)
 		}
 		if ro := tool.Annotations != nil && tool.Annotations.ReadOnlyHint; ro == isWrite {
 			t.Errorf("%s: ReadOnlyHint=%v, but name ends in _write=%v", tool.Name, ro, isWrite)
@@ -176,6 +179,7 @@ func TestWriteToolsNamedWrite(t *testing.T) {
 	if writes == 0 {
 		t.Fatal("no _write tools registered with every write enabled")
 	}
+	checkReadTools(t, reads)
 }
 
 // The internetaccess API is still in development and has to be enabled per
