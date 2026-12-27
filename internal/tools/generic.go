@@ -82,7 +82,7 @@ func registerAPI(s *mcp.Server, c *netskope.Client) {
 			"RBI templates, DEM/ADEM, devices, RBAC roles, CCI app data, incidents, watchlists, " +
 			"Enterprise Browser, AI gateway and so on. Path must start with /api/v2/.\n\n" +
 			"Reads only: GET, or POST to a lookup route whose last segment starts with `get` " +
-			"(e.g. /api/v2/users/getusers, /api/v2/incidents/users/getanomalies, the ADEM " +
+			"(e.g. /api/v2/users/getusers, /api/v2/incidents/anomalies/getanomalies, the ADEM " +
 			"routes under /api/v2/adem/users/, DEM alerts /api/v2/dem/alerts/getalerts, or the " +
 			"user confidence index POST /api/v2/ubadatasvc/user/uci), with the query in `body`. " +
 			"One DEM alert is GET /api/v2/dem/alerts/{id}.\n\n" +

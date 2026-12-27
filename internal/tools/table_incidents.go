@@ -14,8 +14,11 @@ var incidentResources = []Resource{
 		Description: "Behaviour analytics watchlists: named sets of users whose activity is scored " +
 			"and alerted on more closely. Endpoint: /api/v2/incidents/watchlists.\n\n" +
 			"User confidence scores and anomalies are reads, through netskope_api: POST " +
-			"/api/v2/ubadatasvc/user/uci (body {\"users\":[\"a@b.com\"],\"fromTime\":<epoch ms>}) and " +
-			"/api/v2/incidents/users/getanomalies.",
+			"/api/v2/ubadatasvc/user/uci (body {\"users\":[\"a@b.com\"],\"fromTime\":<epoch ms>}); " +
+			"anomalies: POST /api/v2/incidents/anomalies/getanomalies with query " +
+			"activity=ActivityForUciImpactAPI (body {\"timerange\":{\"starttime\":<epoch ms>," +
+			"\"endtime\":<epoch ms>}}), one by GET /api/v2/incidents/anomalies/{id}. " +
+			"POST /api/v2/incidents/users/getanomalies needs the Advanced UBA license (403 without it).",
 	},
 	{
 		Name:         "netskope_incident_update",
