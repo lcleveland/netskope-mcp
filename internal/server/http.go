@@ -44,6 +44,7 @@ func Handler(cfg *config.Config, s *mcp.Server, log *slog.Logger) http.Handler {
 			// a browser on this host could otherwise be made to drive the tenant.
 		})
 
+	h = requireSession(h)
 	if cfg.HTTPAuthToken != "" {
 		h = auth.RequireBearerToken(staticVerifier(cfg.HTTPAuthToken), &auth.RequireBearerTokenOptions{
 			AllowMissingExpiration: true,
